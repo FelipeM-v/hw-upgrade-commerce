@@ -24,15 +24,36 @@ CREATE TABLE productos (
 
 
 -- =====================================================
--- 2. TABLA VENTAS
+-- 2. TABLA USUARIOS
+-- =====================================================
+
+CREATE TABLE usuarios (
+    id INT NOT NULL AUTO_INCREMENT,
+    nombre VARCHAR(100) NOT NULL,
+    email VARCHAR(254) NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    rol ENUM('cliente', 'admin') NOT NULL DEFAULT 'cliente',
+    activo BOOLEAN NOT NULL DEFAULT TRUE,
+    fecha_registro DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_usuarios_email (email),
+    CONSTRAINT chk_usuarios_activo CHECK (activo IN (0, 1))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- =====================================================
+-- 3. TABLA VENTAS
 -- =====================================================
 
 CREATE TABLE ventas (
     id INT NOT NULL AUTO_INCREMENT,
     fecha DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     total DECIMAL(10,2) NOT NULL,
+    usuario_id INT DEFAULT NULL,
 
-    PRIMARY KEY (id)
+    PRIMARY KEY (id),
+    KEY idx_ventas_usuario (usuario_id),
+    CONSTRAINT fk_ventas_usuario FOREIGN KEY (usuario_id)
+        REFERENCES usuarios (id) ON DELETE RESTRICT
 
 ) ENGINE=InnoDB
   DEFAULT CHARSET=utf8mb4
@@ -40,7 +61,7 @@ CREATE TABLE ventas (
 
 
 -- =====================================================
--- 3. TABLA DETALLE_VENTAS
+-- 4. TABLA DETALLE_VENTAS
 -- =====================================================
 
 CREATE TABLE detalle_ventas (

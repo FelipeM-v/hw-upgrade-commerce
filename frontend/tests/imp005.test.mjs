@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { L, productoValido, compraMonetariaValida, recuperarCarrito } from '../js/limites.js';
+import { mensajeError, leerRespuesta, obtenerProductos } from '../js/api.js';
+const p={id:9,nombre:'Mouse',precio:19990,stock:200,cantidad:1};
+for(const [nombre,valor,esperado] of [['normal',p,true],['precio string',{...p,precio:'19990.00'},false],['decimal',{...p,precio:1.5},false],['precio máximo',{...p,precio:L.PRECIO_MAXIMO},true],['precio excesivo',{...p,precio:L.PRECIO_MAXIMO+1},false],['stock cero',{...p,stock:0},true],['stock excesivo',{...p,stock:100001},false],['id excesivo',{...p,id:2147483648},false],['nombre vacío',{...p,nombre:' '},false],['nulo',null,false]]) test(nombre,()=>assert.equal(productoValido(valor),esperado));
+for(const [nombre,items,ok] of [['compra normal',[p],true],['vacía',[],false],['cantidad 100',[{...p,cantidad:100}],true],['cantidad 101',[{...p,cantidad:101}],false],['subtotal excesivo',[{...p,precio:9999999,cantidad:11}],false],['total exacto',[{...p,precio:9999999,cantidad:10},{...p,id:10,precio:9}],true],['total excesivo',[{...p,precio:9999999,cantidad:10},{...p,id:10,precio:10}],false]]) test(nombre,()=>assert.equal(compraMonetariaValida(items),ok));
+test('recuperar conserva válidos y limita cantidad',()=>assert.deepEqual(recuperarCarrito([{...p,cantidad:150},{...p,id:10,precio:0.01},null,p]),[{...p,cantidad:100}]));
+test('recuperar limita stock',()=>assert.equal(recuperarCarrito([{...p,stock:3,cantidad:5}])[0].cantidad,3));
+test('recuperar estructura inválida',()=>assert.deepEqual(recuperarCarrito({}),[]));
+for(const [nombre,dato,esperado] of [['estructurado',{error:{mensaje:'Nuevo'}},'Nuevo'],['legado',{error:'Anterior'},'Anterior'],['mensaje',{mensaje:'Otro'},'Otro'],['objeto inválido',{error:{}},'Alternativo'],['nulo',null,'Alternativo']]) test(nombre,()=>assert.equal(mensajeError(dato,'Alternativo'),esperado));
+test('error no JSON',async()=>assert.equal(await leerRespuesta(new Response('HTML',{status:502})),null));
+test('catálogo y rechazo de duplicados',async()=>{const original=globalThis.fetch;try{globalThis.fetch=async()=>Response.json([p]);assert.deepEqual(await obtenerProductos(),[p]);globalThis.fetch=async()=>Response.json([p,p]);await assert.rejects(obtenerProductos,/incompatible/);}finally{globalThis.fetch=original;}});

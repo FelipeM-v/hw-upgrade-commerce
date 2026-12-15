@@ -1,0 +1,10 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {validarEntorno,cargarEntorno,verificarConexionPruebas}=require('../config/entorno');
+const env={NODE_ENV:'test',DB_HOST:'localhost',DB_USER:'storeapi_test',DB_PASSWORD:'dummy',DB_NAME:'tienda_test'};
+test('test válido y puerto dinámico',()=>assert.equal(validarEntorno(env).port,0));
+for(const [k,v] of [['DB_NAME','tienda'],['DB_USER','root'],['DB_PASSWORD',''],['DB_PORT','abc'],['NODE_ENV','development']]) test('rechaza '+k,()=>assert.throws(()=>validarEntorno({...env,[k]:v})));
+test('archivo test ausente no usa desarrollo',()=>assert.throws(()=>cargarEntorno(env,__dirname+'/no-existe'),/Falta/));
+test('verifica identidad SQL',async()=>verificarConexionPruebas({query:async()=>[[{base:'tienda_test',cuenta:'storeapi_test@localhost'}]]},validarEntorno(env)));
+test('rechaza base real incorrecta',async()=>assert.rejects(verificarConexionPruebas({query:async()=>[[{base:'tienda',cuenta:'storeapi_test@localhost'}]]},validarEntorno(env))));
+test('rechaza cuenta real incorrecta',async()=>assert.rejects(verificarConexionPruebas({query:async()=>[[{base:'tienda_test',cuenta:'root@localhost'}]]},validarEntorno(env))));

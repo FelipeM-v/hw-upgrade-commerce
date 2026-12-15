@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tienda Web | HwUpgradeCommerce</title>
+    <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/tienda.css">
+</head>
+<body>
+    <a class="skip" href="#contenido">Saltar al contenido</a>
+    <header class="topbar">
+        <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">HW</span><span> Upgrade</span></a>
+        <nav aria-label="Navegación principal"><a href="index.html" aria-current="page">Tienda</a><a href="admin.html" >Administración local</a></nav>
+    </header>
+    <main id="contenido">
+    <div class="hero"><span class="eyebrow">HARDWARE / PERIFÉRICOS / TECNOLOGÍA</span><h1>Eleva tu setup.</h1><p>Encuentra tecnología para tu próximo nivel.</p></div>
+    <div class="workspace">
+    <section class="panel">
+        <h2>Catálogo de productos</h2>
+        <div class="toolbar">
+        <button id="btnDisponibles" type="button">Ver productos disponibles</button>
+        <button id="btnTodos" type="button">Mostrar todos</button>
+        <input type="search" id="busqueda" placeholder="Buscar producto..." aria-label="Buscar producto">
+        </div>
+        <div id="listaProductos"></div>
+    </section>
+    <section class="panel">
+        <h2>Carrito</h2>
+        <button id="btnFinalizarCompra" type="button">Finalizar compra</button>
+        <button id="btnVaciarCarrito" type="button">Vaciar carrito</button>
+        <div id="mensajesCarrito" class="contenedor-notificaciones" aria-live="polite" aria-atomic="false"></div>
+        <div id="listaCarrito"></div>
+    </section>
+    </div>
+    </main>
+    <footer>HwUpgradeCommerce · Proyecto de desarrollo full stack</footer>
+    <script type="module" src="js/tienda.js"></script>
+</body>
+</html>

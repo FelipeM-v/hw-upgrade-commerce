@@ -6,11 +6,14 @@ Crear la cuenta `storeapi_test`@`localhost` con contraseña propia y conceder ú
 
 Desde la raíz, si todavía no existe el archivo privado, `Copy-Item backend/.env.test.example backend/.env.test` y editar la contraseña. Mantener NODE_ENV=test, PORT=0, DB_NAME=tienda_test y DB_USER=storeapi_test. El runner valida la identidad de cada conexión utilizada para limpiar y restablece cuatro tablas antes de cada prueba; no usar datos reales en ese esquema. El orden es detalle_ventas, ventas, usuarios, productos y luego las fixtures de productos.
 
-Ejecutar `npm --prefix backend run test:integration`. Se esperan 90 pruebas (82 previas + 8 de registro) ejecutadas secuencialmente. La suite carga sus fixtures automáticamente; no importar seed.test.sql manualmente. No ejecutar dos suites paralelas contra la misma base de pruebas.
+Después de npm ci y una vez configurados los dos archivos privados, ejecutar `npm --prefix backend run config:jwt` para generar las claves JWT independientes. No compartirlas.
 
-Las pruebas de frontend y contrato usan simulaciones, no un navegador real. Las pruebas aisladas de backend no requieren MySQL; las pruebas nuevas de HTTP utilizan bcrypt real y un pool simulado. Pendientes: REG-007 a REG-010 (32 casos de la matriz), pruebas funcionales de navegador y revisión de accesibilidad. Consultar [AUTENTICACION.md](AUTENTICACION.md) para los nuevos casos.
+Ejecutar `npm --prefix backend run test:integration`. Se esperan 98 pruebas (82 previas + 8 de registro + 8 de login) ejecutadas secuencialmente. La suite carga sus fixtures automáticamente; no importar seed.test.sql manualmente. No ejecutar dos suites paralelas contra la misma base de pruebas.
+
+Las pruebas de frontend y contrato usan simulaciones, no un navegador real. Las pruebas aisladas de backend no requieren MySQL; las pruebas de autenticación HTTP utilizan bcrypt real, JWT real (en los casos de login) y un pool simulado. Pendientes: REG-007 a REG-010 (32 casos de la matriz), pruebas funcionales de navegador y revisión de accesibilidad. Consultar [AUTENTICACION.md](AUTENTICACION.md) para los nuevos casos.
 
 ## Resultados
 
 - Base previa confirmada por Felipe: 144 pruebas backend, 37 frontend/contrato, 82 integración; total 263.
-- IMP-008.2: 182 backend y 37 frontend/contrato aprobadas en entorno de preparación; 90 integración real esperadas y pendientes de validación en el equipo de Felipe.
+- IMP-008.2: 182 backend, 37 frontend/contrato y 90 integración real aprobadas por Felipe; total 309. Commit b620a20 en feature/auth.
+- IMP-008.3: 229 backend y 37 frontend/contrato aprobadas en entorno de preparación. 98 integración real esperadas, pendientes de validación en Windows. Total previsto: 364.

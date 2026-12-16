@@ -1,4 +1,4 @@
-const { registrarUsuario } = require('../services/auth.service');
+const { registrarUsuario, iniciarSesion } = require('../services/auth.service');
 const { responderError } = require('../utils/respuestas');
 
 async function registro(req, res) {
@@ -14,4 +14,14 @@ async function registro(req, res) {
     }
 }
 
-module.exports = { registro };
+async function login(req, res) {
+    res.set('Cache-Control', 'no-store');
+    res.set('Pragma', 'no-cache');
+    const resultado = await iniciarSesion(res.locals.datosValidados);
+    if (!resultado) {
+        return responderError(res, 401, 'CREDENCIALES_INVALIDAS', 'Correo electrónico o contraseña incorrectos.');
+    }
+    return res.status(200).json(resultado);
+}
+
+module.exports = { registro, login };

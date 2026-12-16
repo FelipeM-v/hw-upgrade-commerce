@@ -1,6 +1,6 @@
 const { validarIdParametro } = require('../validators/id.validator');
 const { validarProducto } = require('../validators/productos.validator');
-const { validarRegistro } = require('../validators/auth.validator');
+const { validarRegistro, validarLogin } = require('../validators/auth.validator');
 const { validarCompra } = require('../validators/compras.validator');
 const { responderError } = require('../utils/respuestas');
 
@@ -30,4 +30,6 @@ const validarDatosCompra = crearMiddlewareValidacion(validarCompra);
 
 const validarDatosRegistro = crearMiddlewareValidacion(validarRegistro);
 
-module.exports = { validarId, validarDatosProducto, validarDatosCompra, validarDatosRegistro };
+const validarDatosLogin = crearMiddlewareValidacion(validarLogin);
+
+module.exports = { validarId, validarDatosProducto, validarDatosCompra, validarDatosRegistro, validarDatosLogin };

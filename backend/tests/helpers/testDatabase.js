@@ -35,7 +35,7 @@ async function restablecerBasePruebas(pool) {
         // If BEGIN or COMMIT fails, the transaction outcome may be uncertain.
         transaccion = true;
         await conexion.beginTransaction();
-        for (const tabla of ['detalle_ventas', 'ventas', 'productos']) {
+        for (const tabla of ['detalle_ventas', 'ventas', 'usuarios', 'productos']) {
             await conexion.query(`DELETE FROM tienda_test.${tabla}`);
         }
         for (const fila of filas) {

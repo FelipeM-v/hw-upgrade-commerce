@@ -4,6 +4,7 @@ const cors = require("cors");
 const productosRoutes = require("./routes/productos.routes");
 const comprasRoutes = require("./routes/compras.routes");
 const ventasRoutes = require("./routes/ventas.routes");
+const authRoutes = require("./routes/auth.routes");
 
 const app = express();
 
@@ -13,6 +14,7 @@ app.use(express.json());
 app.use("/api/productos", productosRoutes);
 app.use("/api/compras", comprasRoutes);
 app.use("/api/ventas", ventasRoutes);
+app.use("/api/auth", authRoutes);
 
 
 

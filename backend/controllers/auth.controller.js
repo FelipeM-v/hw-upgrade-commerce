@@ -24,4 +24,8 @@ async function login(req, res) {
     return res.status(200).json(resultado);
 }
 
-module.exports = { registro, login };
+function perfil(req, res) {
+    return res.status(200).json(res.locals.usuario);
+}
+
+module.exports = { registro, login, perfil };

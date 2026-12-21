@@ -5,6 +5,8 @@ const { responderError } = require('../utils/respuestas');
 const fallo = (status, codigo, message) => Object.assign(new Error(message), { status, codigo });
 const procesarCompra = async (req, res, next) => {
     const { items } = res.locals.datosValidados;
+    // La identidad proviene exclusivamente del middleware, nunca del body.
+    const usuarioId = res.locals.usuario.id;
     let conexion;
     let transaccionActiva = false;
 
@@ -57,8 +59,8 @@ const procesarCompra = async (req, res, next) => {
 
         // 5. Registrar la venta.
         const [resultadoVenta] = await conexion.execute(
-            "INSERT INTO ventas (total) VALUES (?)",
-            [total]
+            "INSERT INTO ventas (total, usuario_id) VALUES (?, ?)",
+            [total, usuarioId]
         );
 
         const ventaId = resultadoVenta.insertId;

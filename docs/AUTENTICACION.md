@@ -6,7 +6,9 @@ IMP-008.1: tabla `usuarios` y relación opcional `ventas.usuario_id`, mediante `
 
 IMP-008.2: registro de clientes por API REST, verificado por Felipe (309 pruebas totales).
 
-IMP-008.3: inicio de sesión y generación/verificación de access tokens JWT. Todavía faltan middleware de autenticación, autorización por rol en rutas, interfaz, verificación de correo, recuperación de contraseña y controles de abuso. El servidor permanece local (127.0.0.1).
+IMP-008.3: inicio de sesión y generación/verificación de access tokens JWT, verificado por Felipe (364 pruebas; commit 4363285).
+
+IMP-008.4/008.5: middleware de autenticación y autorización, perfil autenticado y protección de rutas de productos, compras e historial. Todavía faltan interfaz de autenticación, verificación de correo, recuperación de contraseña y controles de abuso. El servidor permanece local (127.0.0.1).
 
 ### POST /api/auth/registro
 
@@ -116,10 +118,64 @@ Se reutiliza la normalización de email del registro. La contraseña no se modif
 - Claims: sub (ID canónico como texto), iat, exp, iss (separado por entorno), aud (API). Encabezado typ propia de access token.
 - El JWT está firmado, no cifrado. No contiene email, nombre, contraseña, hash ni rol.
 - `utils/tokens.js` implementa `emitirToken` y `verificarToken`: firma, algoritmo permitido, tipo, audiencia, emisor, sujeto y vigencia.
-- El rol del perfil devuelto por login procede de la base. En IMP-008.4 el middleware consultará la identidad y el rol actual en MySQL; no se confiará en roles proporcionados por el cliente.
+- El rol del perfil devuelto por login procede de la base. Desde IMP-008.4 el middleware consulta la identidad y el rol actual en MySQL en cada petición protegida; no se confía en roles proporcionados por el cliente.
 - No enviar tokens por URL, no registrarlos en logs ni compartirlos. Su transporte y almacenamiento en una interfaz se decidirán en IMP-008.6 con controles XSS/CSRF apropiados. El cierre efectivo de sesión y la revocación no se han implementado; expirar un token no equivale a invalidarlo inmediatamente.
 
-Aunque exista login, las rutas de productos, compras y ventas todavía conservan su comportamiento anterior. **No exponer la API en Internet.** Rate limiting, protección contra abuso, políticas de sesión, HTTPS y autorización por recursos son requisitos pendientes.
+## IMP-008.4 e IMP-008.5 — Autenticación y autorización
+
+### Matriz de acceso
+
+| Endpoint | Visitante | Cliente | Admin |
+|---|---|---|---|
+| POST /api/auth/registro | Sí | Sí | Sí |
+| POST /api/auth/login | Sí | Sí | Sí |
+| GET /api/auth/me | 401 | Perfil propio | Perfil propio |
+| GET /api/productos y /api/productos/:id | Público | Público | Público |
+| POST /api/productos | 401 | 403 | Sí |
+| PUT/DELETE /api/productos/:id | 401 | 403 | Sí |
+| POST /api/compras | 401 | Sí | 403 |
+| GET /api/ventas | 401 | Ventas propias | Todas |
+| GET /api/ventas/:id | 401 | Propia o 404 | Todas |
+
+Decisión de diseño: el rol admin administra el catálogo y consulta el historial; las compras quedan reservadas al rol cliente. Una cuenta no tiene ambos roles simultáneamente. La decisión puede revisarse explícitamente si el negocio necesita compras de administradores.
+
+### Peticiones protegidas
+
+Enviar el access token exclusivamente en la cabecera:
+
+```http
+Authorization: Bearer <token firmado>
+```
+
+No enviar tokens como parámetros de URL, dentro del body ni almacenarlos en logs. No hay token de ejemplo real en el repositorio.
+
+El middleware verifica token y consulta por ID en usuarios (sin seleccionar password_hash). Una cuenta desactivada o no existente recibe 401; los cambios de rol se comprueban en la siguiente petición. Respuestas de rutas protegidas no se cachean. El contexto autenticado se establece en res.locals.usuario. La función autorizarRoles comprueba el rol antes de validar parámetros de negocio o acceder a recursos protegidos. Se admite un token válido y no expirado; la autenticación no representa por sí sola autorización. No se implementa aún revocación de tokens por logout o cambio de contraseña.
+
+- 401 AUTENTICACION_REQUERIDA: token ausente, inválido, expirado o identidad no activa; cabecera WWW-Authenticate: Bearer.
+- 403 ACCESO_DENEGADO: identidad válida sin el rol exigido.
+- 404 VENTA_NO_ENCONTRADA: venta inexistente o no propia para cliente; mismo código y respuesta para evitar revelar existencia.
+- 500 ERROR_INTERNO: fallos inesperados (conexión, configuración), sin detalles internos.
+
+GET /api/auth/me retorna un objeto con id, nombre, email y rol. No retorna contraseña, hash, token ni estado interno.
+
+### Compra e historial
+
+La venta guarda usuario_id obtenido del contexto autenticado dentro de la misma transacción que registra detalles y actualiza stock. Los campos usuario_id, usuarioId, rol u otros enviados desde el cliente no pueden establecer el propietario. El body sigue siendo { "items": [{ "id": 1, "cantidad": 1 }] }. Se conserva el contrato previo de respuesta de compra.
+
+GET /api/ventas y GET /api/ventas/:id agregan usuario_id a los datos de venta. Consultas de clientes filtran por propietario en SQL; el detalle verifica también el propietario. Ventas históricas con usuario_id NULL se conservan y son visibles solo por admin. No se migra ni se asigna retrospectivamente la propiedad. La migración 001 ya aplicada es suficiente; no ejecutar nuevamente.
+
+### Administrador local
+
+No hay registro público de administradores. Todas las cuentas nuevas son clientes. Si deseas una cuenta administrativa de demostración, registra primero una cuenta específica para administración, con una contraseña privada. Tras comprobar que usas el esquema de desarrollo (tienda, no tienda_test ni una base real), un operador autorizado de MySQL puede promover únicamente esa cuenta mediante una actualización por ID específico, después de verificar el nombre, email y rol. No ejecutar UPDATE sin WHERE; nunca compartir la contraseña ni crear un admin con credenciales públicas. No es necesario crear ningún admin manualmente para las pruebas: las fixtures de pruebas crean actores temporales en tienda_test.
+
+**Compatibilidad temporal:** el frontend HTML/CSS/JS de IMP-005 aún no envía Authorization. Tras este parche el catálogo sigue disponible, pero las compras y el panel administrativo recibirán 401 hasta incorporar IMP-008.6. Las pruebas de contrato inyectan un principal autorizado para verificar los contratos de negocio, no simulan ni certifican que el frontend ya inicie sesión. Las suites HTTP prueban el middleware real.
+
+**No exponer la API en Internet.** Antes del despliegue faltan controles de abuso, HTTPS, CORS restrictivo, política segura de sesión y protección de la interfaz de administración.
+
+Referencias:
+- https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html
+- https://api-security.owasp.org/editions/2023/en/0xa1-broken-object-level-authorization/
+
 
 Referencias:
 - https://www.rfc-editor.org/rfc/rfc8725.html
@@ -139,4 +195,4 @@ npm --prefix backend audit
 
 La integración exige `backend/.env.test` local con el esquema `tienda_test`, el usuario `storeapi_test` y la migración 001 aplicada. El reset elimina detalles, ventas, usuarios y productos en ese orden, dentro de una transacción con verificación de identidad SQL. No ejecutar la suite en una base con datos reales.
 
-IMP-008.2: Felipe confirmó 182 backend aisladas, 37 frontend/contrato y 90 integración real (309 aprobadas total), commit b620a20. IMP-008.3: 229 backend aisladas (HTTP con pool simulado, bcrypt y JWT reales), 37 frontend/contrato y 0 vulnerabilidades informadas por npm audit en el entorno de preparación. Se esperan 98 pruebas MySQL reales (90 previas + 8 de login), pendientes de validar en Windows. Total previsto: 364.
+IMP-008.2: Felipe confirmó 182 backend, 37 frontend/contrato y 90 integración real (309 aprobadas), commit b620a20. IMP-008.3: 229 backend, 37 frontend/contrato y 98 integración real (364 aprobadas), commit 4363285. IMP-008.4/008.5: 246 backend (17 nuevas HTTP de autorización), 37 frontend/contrato aprobadas en el entorno de preparación; npm audit informó 0 vulnerabilidades. Se esperan 110 pruebas MySQL reales (98 previas adaptadas al control de acceso + 12 nuevas ACL-REAL), pendientes de validación en Windows. Total previsto 393.

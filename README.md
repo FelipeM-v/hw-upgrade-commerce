@@ -1,120 +1,221 @@
-# HwUpgradeCommerce — HW Upgrade
+# HwUpgradeCommerce
 
-E-commerce full stack de hardware y periféricos de PC. Proyecto de portafolio de Felipe Maripangue, orientado al desarrollo web y al diseño de APIs REST.
+E-commerce full stack de hardware, accesorios y periféricos de PC. Proyecto personal de portafolio orientado al desarrollo web y al diseño de APIs REST.
 
-**Estado: v0.1.0 es la última versión etiquetada; v0.2.0 es candidata a publicación (IMP-008.7/008.8).** Proyecto en evolución; ejecución local, sin despliegue público.
+**Versión de referencia: v0.2.0 · 429 pruebas automatizadas aprobadas · Demostración local**
+
+La aplicación integra un catálogo de productos, carrito de compras, cuentas de usuario, historial de ventas y administración de inventario. Las compras son simuladas, sin pagos reales.
 
 ## Funcionalidades
 
-- Catálogo con búsqueda y filtro de disponibilidad.
-- Carrito persistido localmente y compra simulada (sin pagos reales).
-- Registro de clientes, inicio y cierre de sesión, perfil e historial propio.
-- Administración de productos e historial global de ventas, protegidos por rol.
-- Compra transaccional e inventario consistente; historial conservado después de eliminar productos.
-- Validación de entradas, límites monetarios en CLP y errores estructurados.
+- Catálogo público con búsqueda y filtro de disponibilidad.
+- Carrito persistido en el navegador y compra con validación de stock.
+- Registro de clientes, inicio y cierre de sesión y perfil de usuario.
+- Historial de compras restringido a su propietario.
+- Panel administrativo para crear, modificar y eliminar productos y consultar las ventas.
+- Compra transaccional en MySQL: actualización de stock, registro de venta y detalle en una misma transacción.
+- Conservación del historial de ventas después de eliminar un producto.
+- Validación de entradas, importes en pesos chilenos (CLP) y respuestas de error estructuradas.
 
-## Tecnologías y arquitectura
+## Tecnologías
 
-HTML, CSS, JavaScript ES Modules, Node.js, Express, MySQL 8, mysql2, bcrypt, JWT y node:test.
+| Capa | Tecnologías |
+| --- | --- |
+| Frontend | HTML5, CSS3, JavaScript (ES Modules) |
+| Backend | Node.js, Express 5, API REST |
+| Base de datos | MySQL 8, InnoDB, mysql2 |
+| Autenticación y autorización | bcrypt, JWT Bearer, cookies HttpOnly, sesiones web revocables, roles |
+| Pruebas | node:test, integración real con MySQL y pruebas de contrato |
+| Control de versiones | Git y GitHub |
+
+## Arquitectura
+
+El frontend y la API se sirven desde el mismo origen local mediante Express. El backend separa rutas, middleware, controladores, servicios, validación y acceso a datos.
 
 ```mermaid
 flowchart LR
-    A[Frontend HTML CSS JS] -->|HTTP JSON - mismo origen| B[Express rutas y middleware]
-    B --> C[Controladores y servicios]
-    C --> D[(MySQL InnoDB)]
+    UI["Frontend: HTML, CSS, JavaScript"] -->|"HTTP / JSON"| API["Express: rutas y middleware"]
+    API --> C["Controladores y servicios"]
+    C --> DB[("MySQL / InnoDB")]
 ```
 
-`backend/` contiene la API, esquema SQL y pruebas; `frontend/` la interfaz; `tests/` las pruebas de contrato y `docs/` la documentación técnica. Express sirve la interfaz y la API desde el mismo origen local; el navegador usa una cookie HttpOnly con un identificador de sesión opaco, revocable en el servidor; los clientes de la API pueden utilizar JWT Bearer. El servidor consulta el estado y rol actual de cada usuario protegido.
+| Directorio | Responsabilidad |
+| --- | --- |
+| `backend/` | API REST, autenticación, autorización, conexión MySQL y lógica de negocio |
+| `backend/database/` | Esquema relacional, migraciones y datos de demostración y prueba |
+| `backend/tests/` | Pruebas aisladas y de integración HTTP/MySQL |
+| `frontend/` | Interfaz de tienda, cuenta y panel administrativo |
+| `frontend/tests/` | Pruebas unitarias de frontend |
+| `tests/` | Pruebas de contrato entre frontend y backend |
+| `docs/` | Documentación técnica, pruebas y continuidad |
+| `scripts/` | Herramientas de revisión del repositorio |
 
-## Instalación local (Windows / PowerShell)
+## Instalación local
 
-Requisitos: Node.js 22 o 24, npm y MySQL 8.
+Requisitos: Node.js 22 o 24, npm y MySQL 8. Los comandos siguientes corresponden a Windows y PowerShell.
 
-1. En MySQL Workbench, crea un esquema nuevo `hw_upgrade_demo` y selecciónalo. Ejecuta `backend/database/schema.sql` y luego `backend/database/seed.demo.sql` una sola vez. No ejecutes estos scripts sobre una base existente con datos. Si actualizas desde v0.1.0, revisa `backend/database/migrations/001_usuarios.sql` antes de aplicarla una única vez a cada base que corresponda.
-2. Crea un usuario local de aplicación (por ejemplo, `hw_upgrade_demo_user`) con contraseña propia y permisos SELECT, INSERT, UPDATE, DELETE únicamente sobre `hw_upgrade_demo.*`. No uses root para la aplicación.
-3. Desde la raíz del repositorio, para una instalación nueva (no sobrescribas configuraciones existentes):
+### 1. Preparar MySQL
+
+En MySQL Workbench, crea y selecciona un esquema de demostración nuevo llamado `hw_upgrade_demo`:
+
+```sql
+CREATE DATABASE hw_upgrade_demo CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+USE hw_upgrade_demo;
+```
+
+Ejecuta, en ese orden y una sola vez, los archivos [schema.sql](backend/database/schema.sql) y [seed.demo.sql](backend/database/seed.demo.sql).
+
+Crea un usuario local de aplicación (por ejemplo, `hw_upgrade_demo_user`) con contraseña propia y únicamente permisos SELECT, INSERT, UPDATE y DELETE sobre `hw_upgrade_demo.*`. No uses root como cuenta de aplicación.
+
+**Si actualizas una instalación anterior:** no vuelvas a ejecutar el esquema ni los datos iniciales sobre una base existente. Revisa la [migración de usuarios](backend/database/migrations/001_usuarios.sql) y aplícala únicamente si corresponde, después de respaldar la base.
+
+### 2. Instalar dependencias y configurar el entorno
 
 ```powershell
+git clone https://github.com/FelipeM-v/hw-upgrade-commerce.git
+cd hw-upgrade-commerce
 npm --prefix backend ci
-Copy-Item backend/.env.example backend/.env
-Copy-Item backend/.env.test.example backend/.env.test
 ```
 
-Edita `backend/.env`: configura DB_USER, DB_PASSWORD y DB_NAME=hw_upgrade_demo. Conserva NODE_ENV=development y PORT=3000. Los dos archivos privados son necesarios para el generador de claves; configura la base de pruebas por separado si ejecutarás integración MySQL. Nunca publiques ninguno de los `.env` reales.
+Crea los archivos de configuración privados solo si no existen:
+
+```powershell
+if (-not (Test-Path backend/.env)) {
+    Copy-Item backend/.env.example backend/.env
+}
+if (-not (Test-Path backend/.env.test)) {
+    Copy-Item backend/.env.test.example backend/.env.test
+}
+```
+
+En `backend/.env`, configura las variables siguientes:
+
+| Variable | Valor |
+| --- | --- |
+| `NODE_ENV` | `development` |
+| `PORT` | `3000` |
+| `DB_HOST` | `localhost` |
+| `DB_PORT` | `3306` (o el puerto de tu MySQL) |
+| `DB_USER` | Usuario local de aplicación |
+| `DB_PASSWORD` | Contraseña de dicho usuario |
+| `DB_NAME` | `hw_upgrade_demo` |
+| `JWT_SECRET` | Generada por el comando siguiente; no compartir |
+
+El generador de JWT requiere que existan ambos archivos de entorno. Crea claves independientes manteniendo la configuración local correspondiente:
 
 ```powershell
 npm --prefix backend run config:jwt
+```
+
+Configura la base aislada de pruebas según [PRUEBAS.md](docs/PRUEBAS.md) antes de ejecutar la integración real. No publiques `.env` ni `.env.test`.
+
+### 3. Iniciar la aplicación
+
+```powershell
 npm --prefix backend start
 ```
 
-Abre **http://localhost:3000/**. Si el servidor informa EADDRINUSE, comprueba si quedó una instancia anterior usando el puerto antes de detenerla y volver a arrancar. Ya no necesitas Live Server ni Python: utiliza el mismo host y puerto para todas las páginas. API: http://localhost:3000/api/productos.
+- **Tienda:** <http://localhost:3000/>
+- **API de productos:** <http://localhost:3000/api/productos>
 
-Registra cuentas de cliente en Mi cuenta. Para administración local, crea una cuenta separada y sigue la promoción deliberada por ID documentada en [AUTENTICACION.md](docs/AUTENTICACION.md). No existen credenciales administrativas predeterminadas.
+No es necesario iniciar Live Server ni un servidor HTTP independiente. Si el puerto está ocupado (EADDRINUSE), comprueba qué proceso está escuchando y detén únicamente la instancia anterior que corresponda.
+
+Registra una cuenta de cliente desde Mi cuenta. Para acceder a la administración, crea otra cuenta de demostración y sigue la guía de promoción explícita por ID en [AUTENTICACION.md](docs/AUTENTICACION.md). No existen credenciales de administrador predeterminadas.
 
 ## API REST
 
 | Método | Ruta | Acceso |
-|---|---|---|
-| POST | /api/auth/registro | Público; crea cliente |
-| POST | /api/auth/login | Público; devuelve JWT Bearer |
-| POST | /api/auth/sesion | Origen local; cookie HttpOnly |
-| POST | /api/auth/sesion/cerrar | Origen local; revoca sesión web y elimina cookie |
-| GET | /api/auth/me | Autenticado |
-| GET | /api/productos, /api/productos/:id | Público |
-| POST | /api/productos | Admin |
-| PUT/DELETE | /api/productos/:id | Admin |
-| POST | /api/compras | Cliente |
-| GET | /api/ventas, /api/ventas/:id | Admin: todas; cliente: propias |
+| --- | --- | --- |
+| POST | `/api/auth/registro` | Público; registro de cliente |
+| POST | `/api/auth/login` | Público; devuelve JWT Bearer |
+| POST | `/api/auth/sesion` | Origen local; crea sesión web con cookie HttpOnly |
+| POST | `/api/auth/sesion/cerrar` | Origen local; revoca sesión web y elimina cookie |
+| GET | `/api/auth/me` | Usuario autenticado |
+| GET | `/api/productos` | Público |
+| GET | `/api/productos/:id` | Público |
+| POST | `/api/productos` | Administrador |
+| PUT | `/api/productos/:id` | Administrador |
+| DELETE | `/api/productos/:id` | Administrador |
+| POST | `/api/compras` | Cliente |
+| GET | `/api/ventas` | Administrador: todas; cliente: propias |
+| GET | `/api/ventas/:id` | Administrador: todas; cliente: propias |
 
-Ejemplo de compra: `{"items":[{"id":1,"cantidad":2}]}`. Requiere producto existente con stock suficiente. La API calcula el precio y total en el servidor.
+Ejemplo de cuerpo JSON para una compra:
 
-## Pruebas
+```json
+{
+  "items": [
+    {
+      "id": 1,
+      "cantidad": 2
+    }
+  ]
+}
+```
 
-Desde la raíz:
+El producto debe existir y disponer de stock suficiente. El servidor determina el precio, el subtotal y el total; no confía en importes enviados por el cliente.
+
+## Pruebas y calidad
+
+**429 pruebas automatizadas aprobadas en Windows para v0.2.0**, incluidas 112 pruebas contra MySQL real.
+
+| Suite | Ejecutadas | Aprobadas | Fallidas |
+| --- | ---: | ---: | ---: |
+| Backend aislado | 273 | 273 | 0 |
+| Frontend y contrato | 44 | 44 | 0 |
+| Integración real con MySQL | 112 | 112 | 0 |
+| **Total** | **429** | **429** | **0** |
+
+La validación de esta versión incluyó controles de autenticación, autorización, propiedad de ventas, concurrencia, transacciones, casos límite, revocación de sesiones, límites de solicitudes y manejo de errores de arranque. La auditoría npm realizada durante la preparación de v0.2.0 informó cero vulnerabilidades; el verificador local de publicación informó cero bloqueos y avisos. Estos resultados corresponden a las ejecuciones registradas y no constituyen una garantía de cobertura o seguridad total.
+
+### Ejecutar pruebas
+
+Desde la raíz del repositorio:
 
 ```powershell
 npm --prefix backend test
 node --test frontend/tests/*.test.mjs tests/contrato.test.mjs
 ```
 
-Para integración real, sigue [la configuración aislada de MySQL](docs/PRUEBAS.md), luego `npm --prefix backend run test:integration`. La revisión manual de interfaz está en el mismo documento.
+Para las pruebas con base de datos real, configura primero el entorno dedicado `tienda_test` tal como se describe en [PRUEBAS.md](docs/PRUEBAS.md). La suite limpia y recrea datos de prueba: no la ejecutes sobre una base de desarrollo ni sobre datos reales.
 
-### Resultados de pruebas
+```powershell
+npm --prefix backend run test:integration
+npm --prefix backend audit
+```
 
-| Entrega | Backend aislado | Frontend y contrato | MySQL real | Total |
-|---|---:|---:|---:|---:|
-| PORT-001 (v0.1.0) | 144 | 37 | 82 | 263 aprobadas |
-| IMP-008.4/008.5 | 246 | 37 | 110 | 393 aprobadas |
-| IMP-008.6 | 256 | 44 | 112 | 412 aprobadas; 14/14 comprobaciones manuales |
-| IMP-008.7/008.8 (v0.2.0) | 273 | 44 | 112 | 429 aprobadas |
-| Corrección de arranque (candidata) | 273 | 44 | 112 | 429 esperadas tras repetir las suites |
+## Seguridad y alcance
 
-Los resultados de IMP-008.6 e IMP-008.7/008.8 fueron confirmados en Windows. La corrección de arranque agrega dos pruebas aisladas: escucha correcta en loopback y rechazo con EADDRINUSE si el puerto está ocupado. Antes de publicar, confirmar las 429 esperadas y la revisión visual. Los conteos corresponden a ejecuciones separadas, no a cobertura total.
+- Contraseñas protegidas mediante hashing bcrypt; no se almacenan en texto plano.
+- Autorización mediante roles, comprobación de identidad y propiedad de recursos en el servidor.
+- Acceso a MySQL mediante consultas parametrizadas.
+- Sesiones web con identificadores opacos, cookies HttpOnly y revocación al cerrar sesión. Expiran a los 15 minutos y se invalidan al reiniciar el proceso.
+- JWT Bearer independientes, con expiración de 15 minutos y sin revocación individual.
+- Validación de Host y Origin, CSP, cabeceras de seguridad, límite de cuerpo JSON y controles locales de abuso.
 
-Consulte [Pruebas](docs/PRUEBAS.md), [Autenticación](docs/AUTENTICACION.md) y [Publicación](docs/PUBLICACION.md).
-
-## Alcance y seguridad
-
-Demostración local, sin pagos reales. El servidor escucha en loopback, valida Host y Origin, limita cuerpos JSON y aplica CSP, cabeceras de seguridad y límites a las solicitudes de autenticación. Bcrypt protege las contraseñas; la autorización se valida en el servidor y las consultas utilizan parámetros.
-
-Las sesiones web son opacas, expiran a los 15 minutos y se revocan al cerrar sesión; se mantienen en memoria del proceso, por lo que un reinicio obliga a autenticarse de nuevo. Los JWT Bearer son independientes, expiran a los 15 minutos y no tienen revocación individual. No hay refresh tokens, verificación de correo ni recuperación de contraseña.
-
-**Publicar el repositorio no significa desplegar el servicio.** No exponer la aplicación a Internet: un despliegue requerirá HTTPS, configuración de proxy, sesiones persistentes/distribuidas y controles de abuso adecuados, entre otras revisiones. [Checklist de publicación](docs/PUBLICACION.md).
+**Este proyecto es una demostración local, no un servicio de producción.** Express escucha en loopback. Publicar el código fuente no equivale a desplegar la tienda en Internet. Antes de habilitar un despliegue público, será necesario revisar HTTPS, infraestructura de sesiones, controles de abuso distribuidos, gestión de secretos y mecanismos de recuperación de cuenta.
 
 ## Roadmap
 
-- [x] v0.1.0 — API REST, frontend JavaScript, MySQL y pruebas automatizadas.
-- [ ] v0.2.0 — IMP-008: autenticación, usuarios, roles, protección de endpoints, validación y publicación del repositorio tras revisar secretos y documentación.
-- [ ] v0.3.0 — IMP-009: navegación, carrito lateral, catálogo comercial y mejoras responsive.
-- [ ] v1.0.0 — IMP-010: validación final, accesibilidad, documentación y capturas.
-- [ ] v1.1.0 — IMP-011: despliegue seguro.
-- [ ] v2.0.0 — IMP-012: frontend React reutilizando la API REST.
-- [ ] Futuro — TypeScript y CI/CD.
+| Versión | Objetivo | Estado |
+| --- | --- | --- |
+| v0.1.0 | API REST, interfaz JavaScript, MySQL y pruebas automatizadas | Completada |
+| v0.2.0 | Autenticación, roles, sesiones web, seguridad local y documentación de portafolio | Completada |
+| v0.3.0 | Navegación, carrito lateral, catálogo comercial y diseño responsive | Próxima etapa |
+| v1.0.0 | Accesibilidad, validación final, documentación y consolidación del portafolio | Planificada |
+| v1.1.0 | Despliegue seguro | Planificada |
+| v2.0.0 | Frontend React reutilizando la API REST | Planificada |
+| Futuro | TypeScript, pruebas de navegador y CI/CD | Planificado |
 
-## Capturas
+## Documentación
 
-Las comprobaciones visuales de IMP-008.6 se aprobaron. Las capturas de la candidata se preparan siguiendo [la guía de capturas](docs/screenshots/README.md).
+- [Autenticación y autorización](docs/AUTENTICACION.md).
+- [Configuración de pruebas y resultados](docs/PRUEBAS.md).
+- [Continuidad técnica y roadmap](docs/CONTINUIDAD.md).
+- [Procedimiento de publicación](docs/PUBLICACION.md).
 
 ## Autor
 
-Felipe Maripangue — proyecto personal de desarrollo full stack.
+**Felipe Maripangue** — proyecto personal de desarrollo web full stack, creado para aprendizaje y portafolio profesional.
+
+[Perfil de GitHub](https://github.com/FelipeM-v)

@@ -4,6 +4,8 @@ const db = require('../db/connection');
 const { verificarToken } = require('../utils/tokens');
 const { responderError } = require('../utils/respuestas');
 
+const { METODOS_SEGUROS, exigirOrigenLocal, leerCookieSesion } = require('./sesion-web.middleware');
+
 const ROLES = new Set(['cliente', 'admin']);
 
 function noAutenticado(res) {
@@ -13,20 +15,30 @@ function noAutenticado(res) {
 
 async function autenticar(req, res, next) {
     res.set('Cache-Control', 'no-store');
-    // Nunca aceptar credenciales provenientes del body, query string o un rol del cliente.
+    // Bearer explícita o cookie web: nunca aceptar credenciales del body, query string o un rol del cliente.
     const header = req.get('Authorization');
     const originales = req.headersDistinct?.authorization;
-    if (typeof header !== 'string' || header.length > 4096 || (originales && originales.length !== 1)) {
-        return noAutenticado(res);
+    let token;
+    if (header !== undefined) {
+        if (typeof header !== 'string' || header.length > 4096 || (originales && originales.length !== 1)) return noAutenticado(res);
+        const coincidencia = /^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/i.exec(header);
+        if (!coincidencia || /[\r\n]/.test(header)) return noAutenticado(res);
+        token = coincidencia[1];
+    } else {
+        token = leerCookieSesion(req);
+        if (typeof token !== 'string' || token.length > 4096 || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token)) return noAutenticado(res);
+        if (!METODOS_SEGUROS.has(req.method)) {
+            let permitido = false;
+            exigirOrigenLocal(req, res, () => { permitido = true; });
+            if (!permitido) return;
+        }
     }
-    const coincidencia = /^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/i.exec(header);
-    if (!coincidencia || /[\r\n]/.test(header)) return noAutenticado(res);
 
     // Fallos de configuración o DB no son errores de credenciales: van al middleware 500.
     const config = entorno.cargarEntorno().jwt;
     let identidad;
     try {
-        identidad = verificarToken(coincidencia[1], config);
+        identidad = verificarToken(token, config);
     } catch (error) {
         if (error instanceof jwt.JsonWebTokenError) return noAutenticado(res);
         throw error;

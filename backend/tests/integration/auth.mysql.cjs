@@ -218,3 +218,33 @@ test('LOGIN-REAL-008 entradas inválidas no crean usuarios ni modifican el inven
     const [[{ productos }]] = await db.query('SELECT COUNT(*) AS productos FROM tienda_test.productos');
     assert.equal(Number(productos),6);
 });
+
+// El navegador conserva la cookie; estas pruebas HTTP reproducen ese transporte con MySQL real.
+async function web(ruta, {method='GET', body, cookie, origen=true}={}) {
+    const headers={};
+    if (origen) headers.Origin=new URL(url).origin;
+    if (body!==undefined) headers['Content-Type']='application/json';
+    if (cookie) headers.Cookie=cookie;
+    return fetch(new URL(ruta,url),{method,headers,body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
+}
+test('WEB-REAL-001 registro, sesión cookie, perfil y logout',async()=>{
+    comprobarRespuesta(await post(registro),201);
+    const r=await web('/api/auth/sesion',{method:'POST',body:{email:registro.email,password:registro.password}});
+    assert.equal(r.status,200);const u=await r.json();assert.equal(u.rol,'cliente');assert.equal(u.token,undefined);
+    const c=r.headers.get('set-cookie');assert.match(c,/HttpOnly/i);assert.match(c,/SameSite=Strict/i);
+    const perfil=await web('/api/auth/me',{cookie:c.split(';')[0]});assert.equal(perfil.status,200);assert.deepEqual(await perfil.json(),u);
+    const salir=await web('/api/auth/sesion/cerrar',{method:'POST',cookie:c.split(';')[0]});assert.equal(salir.status,204);assert.match(salir.headers.get('set-cookie'),/^hwuc_session=;/);
+    assert.equal((await web('/api/auth/me')).status,401);
+});
+test('WEB-REAL-002 cookie conserva propiedad de compras y bloquea mutación sin Origin',async()=>{
+    const u=await post(registro);assert.equal(u.status,201);
+    const login=await web('/api/auth/sesion',{method:'POST',body:{email:registro.email,password:registro.password}});
+    assert.equal(login.status,200);const cookie=login.headers.get('set-cookie').split(';')[0];
+    const body={items:[{id:1,cantidad:1}]};
+    const rechazo=await web('/api/compras',{method:'POST',body,cookie,origen:false});assert.equal(rechazo.status,403);
+    const [antes]=await db.query('SELECT id FROM tienda_test.ventas');assert.equal(antes.length,0);
+    const compra=await web('/api/compras',{method:'POST',body,cookie});assert.equal(compra.status,201);const venta=(await compra.json()).venta;
+    const [[persistida]]=await db.execute('SELECT usuario_id FROM tienda_test.ventas WHERE id=?',[venta.id]);assert.equal(persistida.usuario_id,u.data.id);
+    const historial=await web('/api/ventas',{cookie});assert.equal(historial.status,200);assert.deepEqual((await historial.json()).map(v=>v.id),[venta.id]);
+    await db.execute('UPDATE tienda_test.usuarios SET activo=0 WHERE id=?',[u.data.id]);assert.equal((await web('/api/ventas',{cookie})).status,401);
+});

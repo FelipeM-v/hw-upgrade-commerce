@@ -1,5 +1,5 @@
 import { productoValido } from "./limites.js";
-export const API_URL = "http://localhost:3000/api";
+export const API_URL = "/api";
 
 export function mensajeError(datos, alternativo) {
     for (const valor of [datos?.error?.mensaje, datos?.error, datos?.mensaje]) {
@@ -21,13 +21,38 @@ export async function obtenerProductos() {
     return datos;
 }
 
-export async function enviarCompra(items) {
-    return fetch(`${API_URL}/compras`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({items})});
+// La cookie HttpOnly se envía automáticamente al mismo origen. No leer ni guardar JWT en JS.
+async function solicitar(ruta, { method = "GET", body, protegida = false } = {}) {
+    const respuesta = await fetch(`${API_URL}${ruta}`, {
+        method, credentials: "same-origin", cache: "no-store",
+        ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    });
+    if (protegida && [401, 403].includes(respuesta.status) && typeof window !== "undefined") {
+        window.dispatchEvent(new Event("hwuc:verificar-sesion"));
+    }
+    return respuesta;
 }
 
-export async function guardarProducto(producto, id = null) {
-    return fetch(id === null ? `${API_URL}/productos` : `${API_URL}/productos/${id}`, {method: id === null ? "POST" : "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify(producto)});
+export function registrarCuenta(datos) { return solicitar("/auth/registro", { method: "POST", body: datos }); }
+export function abrirSesion(datos) { return solicitar("/auth/sesion", { method: "POST", body: datos }); }
+export function cerrarSesion() { return solicitar("/auth/sesion/cerrar", { method: "POST" }); }
+export async function obtenerPerfil() {
+    const respuesta = await solicitar("/auth/me");
+    if (respuesta.status === 401) return null;
+    const datos = await leerRespuesta(respuesta);
+    if (!respuesta.ok) throw new Error(mensajeError(datos, "No se pudo comprobar la sesión."));
+    if (!datos || !Number.isInteger(datos.id) || datos.id < 1 || typeof datos.nombre !== "string" ||
+        typeof datos.email !== "string" || !["cliente", "admin"].includes(datos.rol)) {
+        throw new Error("La API devolvió un perfil incompatible.");
+    }
+    return { id: datos.id, nombre: datos.nombre, email: datos.email, rol: datos.rol };
 }
-
-export function obtenerVentas() { return fetch(`${API_URL}/ventas`); }
-export function obtenerDetalleVenta(id) { return fetch(`${API_URL}/ventas/${id}`); }
+export function enviarCompra(items) {
+    return solicitar("/compras", { method: "POST", body: { items }, protegida: true });
+}
+export function guardarProducto(producto, id = null) {
+    return solicitar(id === null ? "/productos" : `/productos/${id}`, { method: id === null ? "POST" : "PUT", body: producto, protegida: true });
+}
+export function eliminarProducto(id) { return solicitar(`/productos/${id}`, { method: "DELETE", protegida: true }); }
+export function obtenerVentas() { return solicitar("/ventas", { protegida: true }); }
+export function obtenerDetalleVenta(id) { return solicitar(`/ventas/${id}`, { protegida: true }); }

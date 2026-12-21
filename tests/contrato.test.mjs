@@ -16,7 +16,7 @@ const {procesarCompra} = require(base+'controllers/compras.controller.js');
 // Transporte simulado de contratos de negocio: inyecta un principal autorizado.
 // La autorización de las rutas reales se comprueba en sus suites HTTP dedicadas.
 async function transport(url, options={}) {
-  const u = new URL(url); const method=options.method ?? 'GET';
+  const u = new URL(url, 'http://localhost:3000'); const method=options.method ?? 'GET';
   assert.equal(u.origin,'http://localhost:3000');
   const [,prefix,resource,id] = u.pathname.split('/'); assert.equal(prefix,'api');
   const req={params:{id},body:options.body ? JSON.parse(options.body):undefined};

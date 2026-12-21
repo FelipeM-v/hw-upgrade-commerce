@@ -8,7 +8,7 @@ IMP-008.2: registro de clientes por API REST, verificado por Felipe (309 pruebas
 
 IMP-008.3: inicio de sesión y generación/verificación de access tokens JWT, verificado por Felipe (364 pruebas; commit 4363285).
 
-IMP-008.4/008.5: middleware de autenticación y autorización, perfil autenticado y protección de rutas de productos, compras e historial. Todavía faltan interfaz de autenticación, verificación de correo, recuperación de contraseña y controles de abuso. El servidor permanece local (127.0.0.1).
+IMP-008.4/008.5: middleware de autenticación y autorización, perfil autenticado y protección de rutas de productos, compras e historial. IMP-008.6 incorpora interfaz y sesión web. Todavía faltan verificación de correo, recuperación de contraseña y controles de abuso. El servidor permanece local (127.0.0.1).
 
 ### POST /api/auth/registro
 
@@ -119,7 +119,7 @@ Se reutiliza la normalización de email del registro. La contraseña no se modif
 - El JWT está firmado, no cifrado. No contiene email, nombre, contraseña, hash ni rol.
 - `utils/tokens.js` implementa `emitirToken` y `verificarToken`: firma, algoritmo permitido, tipo, audiencia, emisor, sujeto y vigencia.
 - El rol del perfil devuelto por login procede de la base. Desde IMP-008.4 el middleware consulta la identidad y el rol actual en MySQL en cada petición protegida; no se confía en roles proporcionados por el cliente.
-- No enviar tokens por URL, no registrarlos en logs ni compartirlos. Su transporte y almacenamiento en una interfaz se decidirán en IMP-008.6 con controles XSS/CSRF apropiados. El cierre efectivo de sesión y la revocación no se han implementado; expirar un token no equivale a invalidarlo inmediatamente.
+- No enviar tokens por URL, no registrarlos en logs ni compartirlos. IMP-008.6 incorpora transporte mediante cookie HttpOnly en el navegador. El cierre elimina la cookie; no hay revocación inmediata de una copia del JWT.
 
 ## IMP-008.4 e IMP-008.5 — Autenticación y autorización
 
@@ -141,7 +141,7 @@ Decisión de diseño: el rol admin administra el catálogo y consulta el histori
 
 ### Peticiones protegidas
 
-Enviar el access token exclusivamente en la cabecera:
+Para clientes API no web, enviar el access token en la cabecera:
 
 ```http
 Authorization: Bearer <token firmado>
@@ -168,9 +168,9 @@ GET /api/ventas y GET /api/ventas/:id agregan usuario_id a los datos de venta. C
 
 No hay registro público de administradores. Todas las cuentas nuevas son clientes. Si deseas una cuenta administrativa de demostración, registra primero una cuenta específica para administración, con una contraseña privada. Tras comprobar que usas el esquema de desarrollo (tienda, no tienda_test ni una base real), un operador autorizado de MySQL puede promover únicamente esa cuenta mediante una actualización por ID específico, después de verificar el nombre, email y rol. No ejecutar UPDATE sin WHERE; nunca compartir la contraseña ni crear un admin con credenciales públicas. No es necesario crear ningún admin manualmente para las pruebas: las fixtures de pruebas crean actores temporales en tienda_test.
 
-**Compatibilidad temporal:** el frontend HTML/CSS/JS de IMP-005 aún no envía Authorization. Tras este parche el catálogo sigue disponible, pero las compras y el panel administrativo recibirán 401 hasta incorporar IMP-008.6. Las pruebas de contrato inyectan un principal autorizado para verificar los contratos de negocio, no simulan ni certifican que el frontend ya inicie sesión. Las suites HTTP prueban el middleware real.
+**Compatibilidad:** IMP-008.6 conecta el frontend HTML/CSS/JS mediante cookie de sesión y conserva el contrato Bearer. Las pruebas de contrato inyectan un principal autorizado para verificar los contratos de negocio; las suites HTTP prueban el middleware real.
 
-**No exponer la API en Internet.** Antes del despliegue faltan controles de abuso, HTTPS, CORS restrictivo, política segura de sesión y protección de la interfaz de administración.
+**No exponer la API en Internet.** Antes del despliegue faltan controles de abuso, HTTPS, revisión de la política de sesión y endurecimiento general. CORS abierto fue eliminado en IMP-008.6.
 
 Referencias:
 - https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html
@@ -188,11 +188,39 @@ Referencias:
 npm --prefix backend ci
 npm --prefix backend run config:jwt
 npm --prefix backend test
-node --test frontend/tests/imp005.test.mjs tests/contrato.test.mjs
+node --test frontend/tests/*.test.mjs tests/contrato.test.mjs
 npm --prefix backend run test:integration
 npm --prefix backend audit
 ```
 
 La integración exige `backend/.env.test` local con el esquema `tienda_test`, el usuario `storeapi_test` y la migración 001 aplicada. El reset elimina detalles, ventas, usuarios y productos en ese orden, dentro de una transacción con verificación de identidad SQL. No ejecutar la suite en una base con datos reales.
 
-IMP-008.2: Felipe confirmó 182 backend, 37 frontend/contrato y 90 integración real (309 aprobadas), commit b620a20. IMP-008.3: 229 backend, 37 frontend/contrato y 98 integración real (364 aprobadas), commit 4363285. IMP-008.4/008.5: 246 backend (17 nuevas HTTP de autorización), 37 frontend/contrato aprobadas en el entorno de preparación; npm audit informó 0 vulnerabilidades. Se esperan 110 pruebas MySQL reales (98 previas adaptadas al control de acceso + 12 nuevas ACL-REAL), pendientes de validación en Windows. Total previsto 393.
+IMP-008.2: Felipe confirmó 182 backend, 37 frontend/contrato y 90 integración real (309 aprobadas), commit b620a20. IMP-008.3: 229 backend, 37 frontend/contrato y 98 integración real (364 aprobadas), commit 4363285. IMP-008.4/008.5: 246 backend (17 nuevas HTTP de autorización), 37 frontend/contrato aprobadas en el entorno de preparación; npm audit informó 0 vulnerabilidades. Las 110 pruebas MySQL reales se confirmaron en Windows, total 393 aprobadas y commit 1732e02 publicado.
+
+
+## IMP-008.6 — Interfaz de autenticación y sesión web
+
+La interfaz pasa a servirse desde Express, `http://localhost:3000/` (o `http://127.0.0.1:3000/`, sin alternar hosts en una misma sesión). No usar Live Server/puerto 5500. API relativa `/api`, sin CORS abierto. Se conserva `POST /api/auth/login` para clientes Bearer.
+
+- `POST /api/auth/sesion`: mismo body de login; requiere Origin idéntico al origen local; responde 200 con perfil sin token. Establece cookie `hwuc_session`, HttpOnly, SameSite=Strict, Path=/api, Max-Age=900, sin Domain. Secure en modo production; en desarrollo HTTP solo local.
+- `POST /api/auth/sesion/cerrar`: exige el mismo Origin, responde 204 y elimina la cookie incluso si está vencida. No invalida una copia del JWT.
+- `GET /api/auth/me` y las rutas protegidas aceptan Bearer o cookie. Una Authorization explícita inválida no puede caer a cookie. Se rechazan cookies duplicadas; las mutaciones autenticadas por cookie requieren Origin local exacto (403 ORIGEN_NO_PERMITIDO). El rol y el estado se consultan en MySQL como antes.
+- JS no guarda tokens ni credenciales en localStorage/sessionStorage, ni lee la cookie. El carrito anterior sigue en localStorage: es un carrito del navegador, no de la cuenta; se conserva al salir o cambiar de usuario. No incluye datos sensibles.
+- Menú admin solo con rol verificado; panel oculto al visitante y cliente. Acceso real sigue impuesto en backend. Mi cuenta permite registro, login e historial propio del cliente. Estado se vuelve a comprobar al cambiar visibilidad, ante 401/403 y periódicamente. No hay refresh token; volver a iniciar sesión al vencer.
+- Limitación del entorno: cookie host-only, no aislada por puerto; usar un solo host local de confianza y no ejecutar servicios no confiables en ese host. El guard de Origin es deliberadamente local, no una configuración lista para proxy/despliegue público. Aún faltan limitación de abuso, CSP y revisión de sesión en IMP-008.7; no hay revocación inmediata, recuperación ni verificación de correo.
+
+### Preparar un administrador local
+
+Crea una segunda cuenta desde Mi cuenta con una contraseña propia (no reutilices clientes reales). Cierra sesión, selecciona en Workbench **la base de desarrollo**. Verifica primero `SELECT DATABASE();` (para este proyecto debe ser `tienda` o el esquema demo que configuraste, nunca `tienda_test`). Consulta `SELECT id,nombre,email,rol,activo FROM usuarios ORDER BY id;`. Identifica la cuenta exacta que acabas de registrar, no compartas resultados con datos personales.
+
+Ejemplo con ID ilustrativo 123: **sustituir 123 por el ID correcto y ejecutar solo tras verificar la fila**.
+
+```sql
+SELECT id,nombre,email,rol,activo FROM usuarios WHERE id = 123;
+UPDATE usuarios SET rol = 'admin' WHERE id = 123 AND rol = 'cliente' AND activo = 1;
+SELECT id,nombre,email,rol,activo FROM usuarios WHERE id = 123;
+```
+
+Debe afectar exactamente una fila. Inicia sesión con esa cuenta. No se modifica el permiso de otros usuarios. No incluir una cuenta admin o contraseña predeterminada en el repositorio.
+
+Referencia de diseño: https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html

@@ -11,11 +11,18 @@
     <a class="skip" href="#contenido">Saltar al contenido</a>
     <header class="topbar">
         <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">HW</span>HW<span> Upgrade</span></a>
-        <nav aria-label="Navegación principal"><a href="index.html" >Tienda</a><a href="admin.html" aria-current="page">Administración local</a></nav>
+        <nav aria-label="Navegación principal">
+            <a href="index.html">Tienda</a>
+            <a id="enlaceAdmin" href="admin.html" hidden aria-current="page">Administración</a>
+            <a id="enlaceCuenta" href="cuenta.html">Mi cuenta</a>
+            <button id="btnCerrarSesion" type="button" hidden>Cerrar sesión</button>
+        </nav>
     </header>
     <main id="contenido">
+    <p id="estadoSesion" role="status">Comprobando sesión…</p>
     <div class="hero"><span class="eyebrow">CENTRO DE CONTROL</span><h1>Panel administrativo</h1><p>Gestiona el catálogo, el inventario y las ventas.</p></div>
-    <div class="workspace">
+    <p id="accesoAdmin" role="status">Comprobando permisos…</p>
+    <div class="workspace" id="panelAdmin" data-privado hidden>
     <section class="panel">
         <h2>Catálogo de productos</h2>
         <div class="toolbar">

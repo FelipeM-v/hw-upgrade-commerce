@@ -1,4 +1,6 @@
 const { registrarUsuario, iniciarSesion } = require('../services/auth.service');
+const entorno = require('../config/entorno');
+const { COOKIE_SESION, opcionesCookie } = require('../middlewares/sesion-web.middleware');
 const { responderError } = require('../utils/respuestas');
 
 async function registro(req, res) {
@@ -28,4 +30,20 @@ function perfil(req, res) {
     return res.status(200).json(res.locals.usuario);
 }
 
-module.exports = { registro, login, perfil };
+async function abrirSesionWeb(req, res) {
+    res.set('Cache-Control', 'no-store');
+    const resultado = await iniciarSesion(res.locals.datosValidados);
+    if (!resultado) return responderError(res, 401, 'CREDENCIALES_INVALIDAS', 'Correo electrónico o contraseña incorrectos.');
+    const { modo } = entorno.cargarEntorno();
+    res.cookie(COOKIE_SESION, resultado.token, { ...opcionesCookie(modo), maxAge: resultado.expiraEn * 1000 });
+    return res.status(200).json(resultado.usuario);
+}
+
+function cerrarSesionWeb(req, res) {
+    res.set('Cache-Control', 'no-store');
+    const { modo } = entorno.cargarEntorno();
+    res.clearCookie(COOKIE_SESION, opcionesCookie(modo));
+    return res.status(204).end();
+}
+
+module.exports = { registro, login, perfil, abrirSesionWeb, cerrarSesionWeb };

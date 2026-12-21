@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mi cuenta | HwUpgradeCommerce</title>
+    <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/admin.css">
+    <link rel="stylesheet" href="css/cuenta.css">
+</head>
+<body>
+    <a class="skip" href="#contenido">Saltar al contenido</a>
+    <header class="topbar">
+        <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">HW</span>HW<span> Upgrade</span></a>
+        <nav aria-label="Navegación principal">
+            <a href="index.html">Tienda</a>
+            <a id="enlaceAdmin" href="admin.html" hidden>Administración</a>
+            <a id="enlaceCuenta" href="cuenta.html" aria-current="page">Mi cuenta</a>
+            <button id="btnCerrarSesion" type="button" hidden>Cerrar sesión</button>
+        </nav>
+    </header>
+    <main id="contenido">
+        <div class="hero"><h1>Mi cuenta</h1><p>Accede a tus compras y administra tu sesión.</p></div>
+        <p id="estadoSesion" role="status">Comprobando sesión…</p>
+        <div class="formularios-cuenta" id="formulariosCuenta" hidden>
+            <section class="panel">
+                <h2>Iniciar sesión</h2>
+                <form id="formLogin" method="post" autocomplete="on">
+                    <label for="loginEmail">Correo electrónico</label>
+                    <input id="loginEmail" name="email" type="email" autocomplete="username" maxlength="254" required>
+                    <label for="loginPassword">Contraseña</label>
+                    <input id="loginPassword" name="password" type="password" autocomplete="current-password" required>
+                    <button type="submit">Iniciar sesión</button>
+                    <p id="mensajeLogin" role="status"></p>
+                </form>
+            </section>
+            <section class="panel">
+                <h2>Crear una cuenta</h2>
+                <form id="formRegistro" method="post" autocomplete="on">
+                    <label for="registroNombre">Nombre</label>
+                    <input id="registroNombre" name="nombre" autocomplete="name" maxlength="100" required>
+                    <label for="registroEmail">Correo electrónico</label>
+                    <input id="registroEmail" name="email" type="email" autocomplete="email" maxlength="254" required>
+                    <label for="registroPassword">Contraseña</label>
+                    <input id="registroPassword" name="password" type="password" autocomplete="new-password" aria-describedby="requisitosPassword" required>
+                    <small id="requisitosPassword">Mínimo 15 caracteres, máximo 72 bytes UTF-8.</small>
+                    <button type="submit">Registrarme</button>
+                    <p id="mensajeRegistro" role="status"></p>
+                </form>
+            </section>
+        </div>
+        <section class="panel" id="perfilCuenta" data-privado hidden>
+            <h2>Perfil</h2>
+            <p id="nombreCuenta"></p><p id="emailCuenta"></p><p id="rolCuenta"></p>
+            <a href="index.html">Volver a la tienda</a>
+        </section>
+        <section class="panel" id="seccionHistorial" data-privado hidden>
+            <h2>Mis compras</h2>
+            <button id="btnActualizarVentas" type="button">Actualizar historial</button>
+            <p id="mensajeHistorial" role="status">Cargando historial…</p>
+            <div id="listaVentas"></div><div id="detalleVenta"></div>
+        </section>
+    </main>
+    <footer>HwUpgradeCommerce · Proyecto de desarrollo full stack</footer>
+    <script type="module" src="js/cuenta.js"></script>
+</body>
+</html>

@@ -92,6 +92,14 @@ function crearTarjetaProducto(producto, modo) {
         modo === "admin" ? botonEditar : botonAgregar
     );
 
+    if (modo === "admin") {
+        const eliminar = document.createElement("button");
+        eliminar.type = "button";
+        eliminar.dataset.accion = "eliminar";
+        eliminar.dataset.id = producto.id;
+        eliminar.textContent = "Eliminar";
+        tarjeta.append(eliminar);
+    }
     // Devolver la tarjeta completa.
     return tarjeta;
 }

@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {validarEntorno,cargarEntorno,verificarConexionPruebas}=require('../config/entorno');
-const env={NODE_ENV:'test',DB_HOST:'localhost',DB_USER:'storeapi_test',DB_PASSWORD:'dummy',DB_NAME:'tienda_test'};
+const env={NODE_ENV:'test',DB_HOST:'localhost',DB_USER:'storeapi_test',DB_PASSWORD:'dummy',DB_NAME:'tienda_test',JWT_SECRET:require('node:crypto').randomBytes(32).toString('hex')};
 test('test válido y puerto dinámico',()=>assert.equal(validarEntorno(env).port,0));
 for(const [k,v] of [['DB_NAME','tienda'],['DB_USER','root'],['DB_PASSWORD',''],['DB_PORT','abc'],['NODE_ENV','development']]) test('rechaza '+k,()=>assert.throws(()=>validarEntorno({...env,[k]:v})));
 test('archivo test ausente no usa desarrollo',()=>assert.throws(()=>cargarEntorno(env,__dirname+'/no-existe'),/Falta/));

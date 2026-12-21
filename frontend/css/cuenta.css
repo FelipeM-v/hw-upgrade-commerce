@@ -1,0 +1,3 @@
+.formularios-cuenta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start}
+.formularios-cuenta form{display:grid;gap:10px}.formularios-cuenta label{color:var(--muted)}.formularios-cuenta button[type=submit]{background:var(--primary);color:var(--on-primary);border-color:transparent;margin-top:8px}.formularios-cuenta small,.formularios-cuenta p{color:var(--muted);overflow-wrap:anywhere}#perfilCuenta{overflow-wrap:anywhere;margin-bottom:24px}
+@media(max-width:740px){.formularios-cuenta{grid-template-columns:1fr}}

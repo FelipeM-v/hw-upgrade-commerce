@@ -1,3 +1,4 @@
+const { autenticar, autorizarRoles } = require('../middlewares/autenticacion.middleware');
 const { validarId, validarDatosProducto } = require("../middlewares/validacion.middleware");
 const express = require("express");
 
@@ -10,10 +11,10 @@ router.get("/:id", validarId, obtenerProductoPorId);
 
 router.get("/", obtenerProductos);
 
-router.delete("/:id", validarId, eliminarProducto);
+router.delete("/:id", autenticar, autorizarRoles('admin'), validarId, eliminarProducto);
 
-router.put("/:id", validarId, validarDatosProducto, actualizarProducto);
+router.put("/:id", autenticar, autorizarRoles('admin'), validarId, validarDatosProducto, actualizarProducto);
 
-router.post("/", validarDatosProducto, crearProducto);
+router.post("/", autenticar, autorizarRoles('admin'), validarDatosProducto, crearProducto);
 
 module.exports = router;

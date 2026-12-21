@@ -1,5 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const { configurarJwt } = require('./jwt');
 function validarEntorno(env) {
     const modo = env.NODE_ENV || 'development';
     if (!['development', 'test', 'production'].includes(modo)) throw Error('NODE_ENV inválido');
@@ -13,7 +14,7 @@ function validarEntorno(env) {
         if (!/^\d+$/.test(s) || Number(s) < minimo || Number(s) > 65535) throw Error('Puerto inválido');
         return Number(s);
     }
-    return { modo, port: puerto(env.PORT, modo === 'test' ? 0 : 3000, 0), db: {host:env.DB_HOST, port:puerto(env.DB_PORT,3306,1), user:env.DB_USER,password:env.DB_PASSWORD,database:env.DB_NAME} };
+    return { modo, jwt: configurarJwt(env, modo), port: puerto(env.PORT, modo === 'test' ? 0 : 3000, 0), db: {host:env.DB_HOST, port:puerto(env.DB_PORT,3306,1), user:env.DB_USER,password:env.DB_PASSWORD,database:env.DB_NAME} };
 }
 function cargarEntorno(env = process.env, raiz = path.resolve(__dirname,'..')) {
     const modo = env.NODE_ENV || 'development';

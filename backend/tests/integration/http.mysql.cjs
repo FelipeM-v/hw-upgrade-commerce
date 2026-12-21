@@ -3,7 +3,8 @@ const assert = require('node:assert/strict');
 const {once} = require('node:events');
 const {cargarEntorno, verificarConexionPruebas} = require('../../config/entorno');
 const {restablecerBasePruebas} = require('../helpers/testDatabase');
-let db, server, base;
+const {crearActoresPrueba} = require('../helpers/actoresPrueba');
+let db, server, base, actores;
 before(async () => {
     assert.equal(process.env.NODE_ENV, 'test');
     const config = cargarEntorno();
@@ -18,9 +19,16 @@ after(async () => {
     try { if (server?.listening) await new Promise((resolve,reject)=>server.close(e=>e?reject(e):resolve())); }
     finally { if(db) await db.end(); }
 });
-beforeEach(async()=>{ await restablecerBasePruebas(db); });
+beforeEach(async()=>{
+    await restablecerBasePruebas(db);
+    actores = await crearActoresPrueba(db);
+});
 async function request(path, method='GET', body) {
-    const response = await fetch(base+path,{method,headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
+    // Las pruebas funcionales mantienen el actor autorizado apropiado para la operación.
+    const headers = {'Content-Type':'application/json'};
+    if (path.startsWith('/productos') && method !== 'GET') headers.Authorization = 'Bearer '+actores.admin.token;
+    if (path.startsWith('/compras') || path.startsWith('/ventas')) headers.Authorization = 'Bearer '+actores.cliente.token;
+    const response = await fetch(base+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
     return {status:response.status, data:await response.json()};
 }
 async function expect(path, method, body, status, code) {
@@ -42,7 +50,7 @@ test('REAL-008 CRUD persistido',async()=>{const p=await expect('/productos','POS
 test('REAL-009 ROB-006 PUT sin cambios',()=>expect('/productos/1','PUT',{nombre:'Teclado',precio:25000,stock:10},200));
 test('REAL-010 ID no canónico',()=>expect('/productos/01','PUT',product,400,'ID_INVALIDO'));
 test('REAL-011 cantidad 101',()=>expect('/compras','POST',buy([6,101]),400,'CANTIDAD_INVALIDA'));
-test('REAL-012 compra exitosa persistida',async()=>{const r=await expect('/compras','POST',buy([1,2],[2,1]),201);assert.equal(r.venta.total,65000);assert.equal(await stock(1),8);assert.equal(await stock(2),0);assert.deepEqual(await counts(),[1,2]);const v=await expect('/ventas/'+r.venta.id,'GET',undefined,200);assert.equal(v.total,65000);assert.equal(v.productos.length,2);});
+test('REAL-012 compra exitosa persistida',async()=>{const r=await expect('/compras','POST',buy([1,2],[2,1]),201);assert.equal(r.venta.total,65000);assert.equal(await stock(1),8);assert.equal(await stock(2),0);assert.deepEqual(await counts(),[1,2]);const v=await expect('/ventas/'+r.venta.id,'GET',undefined,200);assert.equal(v.total,65000);assert.equal(v.usuario_id,actores.cliente.id);assert.equal(v.productos.length,2);});
 test('REAL-013 agotado sin cambios',async()=>{await expect('/compras','POST',buy([3,1]),409,'STOCK_INSUFICIENTE');assert.deepEqual(await counts(),[0,0]);});
 test('REAL-014 compra mixta rechazada sin cambios',async()=>{await expect('/compras','POST',buy([1,2],[3,1]),409,'STOCK_INSUFICIENTE');assert.equal(await stock(1),10);assert.deepEqual(await counts(),[0,0]);});
 test('REAL-015 subtotal excesivo',async()=>{await expect('/compras','POST',buy([5,11]),400,'LIMITE_MONETARIO_EXCEDIDO');assert.equal(await stock(5),100);assert.deepEqual(await counts(),[0,0]);});

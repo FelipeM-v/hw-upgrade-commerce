@@ -1,21 +1,24 @@
 {
   "name": "hw-upgrade-commerce-backend",
   "version": "1.0.0",
-  "description": "API REST de hardware y perif\u00e9ricos",
+  "description": "API REST de hardware y periféricos",
   "main": "server.js",
   "scripts": {
     "test": "node --test tests/*.test.js",
     "start": "node server.js",
-    "test:integration": "node tests/integration/run.cjs"
+    "test:integration": "node tests/integration/run.cjs",
+    "config:jwt": "node scripts/configurar-jwt.cjs"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "bcrypt": "6.0.0",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
+    "jsonwebtoken": "9.0.3",
     "mysql2": "^3.24.2"
   },
   "private": true

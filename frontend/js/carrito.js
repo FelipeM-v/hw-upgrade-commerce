@@ -2,7 +2,7 @@ import { L, recuperarCarrito, compraMonetariaValida } from "./limites.js";
 import { formatoPrecio, mostrarNotificacion as notificar } from "./utils.js";
 import { enviarCompra, mensajeError, leerRespuesta } from "./api.js";
 
-export function crearCarrito({buscarProducto, cargarProductos}) {
+export function crearCarrito({buscarProducto, cargarProductos}, obtenerUsuario = () => null) {
     const carritoGuardado = localStorage.getItem("carrito");
     const listaCarrito =
         document.getElementById("listaCarrito");
@@ -149,6 +149,16 @@ export function crearCarrito({buscarProducto, cargarProductos}) {
             return;
         }
 
+        const usuario = obtenerUsuario();
+        if (!usuario) {
+            mostrarNotificacion("Inicia sesión desde Mi cuenta para finalizar la compra. Tu carrito se conservará.", "advertencia");
+            document.getElementById("enlaceCuenta")?.focus();
+            return;
+        }
+        if (usuario.rol !== "cliente") {
+            mostrarNotificacion("Las compras requieren una cuenta de cliente.", "advertencia");
+            return;
+        }
         // Calcular un total informativo para la confirmación.
         // El total definitivo lo calcula el backend.
         const total = carrito.reduce(

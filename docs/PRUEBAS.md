@@ -19,7 +19,7 @@ Las pruebas de frontend y contrato usan simulaciones, no un navegador real. El c
 - IMP-008.3: 229 backend, 37 frontend/contrato y 98 integración real aprobadas por Felipe; total 364, commit 4363285.
 - IMP-008.4/008.5: 246 backend y 37 frontend/contrato aprobadas en entorno de preparación, 0 vulnerabilidades informadas por npm audit. 110 integración real confirmadas en Windows, total 393, commit 1732e02.
 
-- IMP-008.6: 256 backend (10 WEB-HTTP nuevas), 44 frontend/contrato (7 WEB-FRONT nuevas), 112 MySQL esperadas (2 WEB-REAL nuevas). Total esperado 412. Las 300 pruebas sin MySQL pasan durante la preparación, npm audit 0. Pendiente confirmar MySQL y navegador en Windows.
+- IMP-008.6: 256 backend (10 WEB-HTTP nuevas), 44 frontend/contrato (7 WEB-FRONT nuevas), 112 MySQL esperadas (2 WEB-REAL nuevas). Total esperado 412. Las 300 pruebas sin MySQL pasan durante la preparación, npm audit 0. Posteriormente confirmado por el autor en Windows: 412/412 y 14/14 comprobaciones funcionales manuales (cliente y administrador).
 
 ## Pruebas manuales de sesión web (local, sin pagos)
 
@@ -39,3 +39,37 @@ Detener el backend antiguo y Live Server. Arrancar desde la raíz con `npm --pre
 | WEB-MAN-010 | Teclado (Tab/Enter), ancho móvil | Etiquetas, focos y estado legibles; formularios en una columna |
 
 Las pruebas automatizadas de navegador quedan pendientes: el entorno de preparación no dispone de Chromium ejecutable. Las pruebas HTTP verifican respuestas reales de Express, no el comportamiento visual.
+
+## IMP-008.7/008.8 — Candidata v0.2.0
+
+- 271 pruebas aisladas de backend aprobadas en preparación (256 anteriores + 12 de seguridad + 3 de revisión de publicación). Se prueban la expiración y revocación de sesión, rotación de identificador, límites de capacidad, cabeceras, Host, JSON y mecanismos de abuso/acceso.
+- 44 pruebas frontend y contrato aprobadas; 112 MySQL reales aprobadas en Windows (los casos de sesión existentes amplían sus aserciones contra reutilización y reactivación). Total confirmado: 427; npm audit informó 0 vulnerabilidades y el verificador de publicación no reportó bloqueos ni avisos.
+- El verificador de publicación tiene pruebas con repositorios Git temporales y secretos ficticios. No reemplaza la auditoría humana del historial.
+- Nueva revisión breve en navegador, después de reiniciar Express: catálogo y estilos; registro/login; recarga; carrito/compra/historial propio; admin y CRUD de un producto demo; cierre y acceso privado denegado; reinicio invalidando la sesión; probar Tab y ancho móvil. Confirmar que la consola no muestra bloqueos CSP de recursos requeridos. Usar cuentas ficticias y evitar credenciales/valores de cookie en capturas.
+- Pendientes: casos REG-007 a REG-010 y ROB restantes, revisión completa de accesibilidad, automatización de navegador y CI/CD. No equivalen a una certificación de seguridad.
+
+### Corrección de arranque
+
+Se corrigió el acceso prematuro a server.address() cuando
+Express 5 no consigue abrir el puerto.
+
+- ARR-001: arranque correcto del servidor en loopback.
+- ARR-002: manejo correcto del error EADDRINUSE cuando
+  el puerto está ocupado.
+
+### Resultados finales — v0.2.0
+
+| Suite | Ejecutadas | Aprobadas | Fallidas |
+|---|---:|---:|---:|
+| Backend | 273 | 273 | 0 |
+| Integración real con MySQL | 112 | 112 | 0 |
+| Frontend y contrato | 44 | 44 | 0 |
+| **Total** | **429** | **429** | **0** |
+
+Resultados confirmados en Windows con MySQL real.
+
+- Auditoría de dependencias: 0 vulnerabilidades informadas.
+- Verificador de publicación: 0 bloqueos y 0 avisos.
+- Arranque del servidor: correcto.
+- Revisión funcional automatizada: aprobada.
+- Revisión funcional manual: aprobada.

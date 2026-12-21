@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const entorno = require('../config/entorno');
 const db = require('../db/connection');
 const { verificarToken } = require('../utils/tokens');
+const { sesionesWeb } = require('../utils/sesiones-web');
 const { responderError } = require('../utils/respuestas');
 
 const { METODOS_SEGUROS, exigirOrigenLocal, leerCookieSesion } = require('./sesion-web.middleware');
@@ -18,30 +19,28 @@ async function autenticar(req, res, next) {
     // Bearer explícita o cookie web: nunca aceptar credenciales del body, query string o un rol del cliente.
     const header = req.get('Authorization');
     const originales = req.headersDistinct?.authorization;
-    let token;
+    let identidad;
+    let tokenWeb;
     if (header !== undefined) {
         if (typeof header !== 'string' || header.length > 4096 || (originales && originales.length !== 1)) return noAutenticado(res);
         const coincidencia = /^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/i.exec(header);
         if (!coincidencia || /[\r\n]/.test(header)) return noAutenticado(res);
-        token = coincidencia[1];
+        const config = entorno.cargarEntorno().jwt;
+        try {
+            identidad = verificarToken(coincidencia[1], config);
+        } catch (error) {
+            if (error instanceof jwt.JsonWebTokenError) return noAutenticado(res);
+            throw error;
+        }
     } else {
-        token = leerCookieSesion(req);
-        if (typeof token !== 'string' || token.length > 4096 || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token)) return noAutenticado(res);
+        tokenWeb = leerCookieSesion(req);
+        identidad = sesionesWeb.consultar(tokenWeb);
+        if (!identidad) return noAutenticado(res);
         if (!METODOS_SEGUROS.has(req.method)) {
             let permitido = false;
             exigirOrigenLocal(req, res, () => { permitido = true; });
             if (!permitido) return;
         }
-    }
-
-    // Fallos de configuración o DB no son errores de credenciales: van al middleware 500.
-    const config = entorno.cargarEntorno().jwt;
-    let identidad;
-    try {
-        identidad = verificarToken(token, config);
-    } catch (error) {
-        if (error instanceof jwt.JsonWebTokenError) return noAutenticado(res);
-        throw error;
     }
 
     // No confiar en un rol antiguo: obtener estado y rol actuales en cada petición.
@@ -51,6 +50,7 @@ async function autenticar(req, res, next) {
     );
     const usuario = filas[0];
     if (!usuario || usuario.id !== identidad.id || usuario.activo !== 1 || !ROLES.has(usuario.rol)) {
+        if (tokenWeb) sesionesWeb.revocar(tokenWeb);
         return noAutenticado(res);
     }
     res.locals.usuario = { id: usuario.id, nombre: usuario.nombre, email: usuario.email, rol: usuario.rol };

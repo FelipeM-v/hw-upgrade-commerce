@@ -6,6 +6,7 @@ const bcrypt = require('bcrypt');
 const entorno = require('../config/entorno');
 const { configurarJwt } = require('../config/jwt');
 const { emitirToken } = require('../utils/tokens');
+const { sesionesWeb } = require('../utils/sesiones-web');
 const { opcionesCookie } = require('../middlewares/sesion-web.middleware');
 const config = configurarJwt({ JWT_SECRET: crypto.randomBytes(32).toString('hex') }, 'test');
 const dbPath = require.resolve('../db/connection');
@@ -34,7 +35,7 @@ beforeEach(t => {
     db.query = async () => { throw Error('SQL no esperado'); };
     db.getConnection = async () => { throw Error('Transacción no esperada'); };
 });
-function cookie(identidad=perfil.id) { return 'hwuc_session='+emitirToken(identidad,config); }
+function cookie(identidad=perfil.id) { return 'hwuc_session='+sesionesWeb.crear(identidad,config.duracion); }
 async function peticion(path,{method='GET',body,origin,credencial,authorization} = {}) {
     const headers = {};
     if (body !== undefined) headers['Content-Type'] = 'application/json';

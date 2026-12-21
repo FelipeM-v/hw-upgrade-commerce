@@ -8,7 +8,7 @@ IMP-008.2: registro de clientes por API REST, verificado por Felipe (309 pruebas
 
 IMP-008.3: inicio de sesión y generación/verificación de access tokens JWT, verificado por Felipe (364 pruebas; commit 4363285).
 
-IMP-008.4/008.5: middleware de autenticación y autorización, perfil autenticado y protección de rutas de productos, compras e historial. IMP-008.6 incorpora interfaz y sesión web. Todavía faltan verificación de correo, recuperación de contraseña y controles de abuso. El servidor permanece local (127.0.0.1).
+IMP-008.4/008.5: middleware de autenticación y autorización, perfil autenticado y protección de rutas de productos, compras e historial. IMP-008.6 incorpora interfaz y sesión web. IMP-008.7 agrega defensas locales, sesiones revocables y límites iniciales de abuso. Faltan verificación de correo y recuperación de contraseña. El servidor permanece local (127.0.0.1).
 
 ### POST /api/auth/registro
 
@@ -55,7 +55,7 @@ El middleware previo también gestiona el JSON malformado y cuerpos excesivos.
 - La API usa una consulta preparada con parámetros y fuerza `rol='cliente'` y `activo=TRUE`. Los campos extra no se usan. No se crea ningún administrador mediante registro público.
 - La restricción UNIQUE de MySQL resuelve de forma atómica registros duplicados, incluso concurrentes. No se realiza un SELECT previo como garantía.
 - No se retornan passwords, hashes ni detalles de consultas SQL.
-- El código 409 permite inferir si un correo está registrado; es una decisión provisional para desarrollo local. Revisar enumeración de cuentas, rate limiting, límites de concurrencia del hash, transporte HTTPS, verificación de correo y la política de hashing antes de publicar una demo en Internet.
+- El código 409 permite inferir si un correo está registrado; es una decisión provisional para desarrollo local. IMP-008.7 limita intentos y concurrencia; revisar enumeración de cuentas, límites apropiados a un despliegue, transporte HTTPS, verificación de correo y política de hashing antes de una demo en Internet.
 
 Referencias técnicas:
 - https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
@@ -119,7 +119,7 @@ Se reutiliza la normalización de email del registro. La contraseña no se modif
 - El JWT está firmado, no cifrado. No contiene email, nombre, contraseña, hash ni rol.
 - `utils/tokens.js` implementa `emitirToken` y `verificarToken`: firma, algoritmo permitido, tipo, audiencia, emisor, sujeto y vigencia.
 - El rol del perfil devuelto por login procede de la base. Desde IMP-008.4 el middleware consulta la identidad y el rol actual en MySQL en cada petición protegida; no se confía en roles proporcionados por el cliente.
-- No enviar tokens por URL, no registrarlos en logs ni compartirlos. IMP-008.6 incorpora transporte mediante cookie HttpOnly en el navegador. El cierre elimina la cookie; no hay revocación inmediata de una copia del JWT.
+- No enviar tokens por URL, no registrarlos en logs ni compartirlos. IMP-008.6 introdujo la cookie HttpOnly. Desde IMP-008.7 la cookie web contiene un identificador opaco revocable, no un JWT. Los Bearer siguen sin revocación individual.
 
 ## IMP-008.4 e IMP-008.5 — Autenticación y autorización
 
@@ -149,7 +149,7 @@ Authorization: Bearer <token firmado>
 
 No enviar tokens como parámetros de URL, dentro del body ni almacenarlos en logs. No hay token de ejemplo real en el repositorio.
 
-El middleware verifica token y consulta por ID en usuarios (sin seleccionar password_hash). Una cuenta desactivada o no existente recibe 401; los cambios de rol se comprueban en la siguiente petición. Respuestas de rutas protegidas no se cachean. El contexto autenticado se establece en res.locals.usuario. La función autorizarRoles comprueba el rol antes de validar parámetros de negocio o acceder a recursos protegidos. Se admite un token válido y no expirado; la autenticación no representa por sí sola autorización. No se implementa aún revocación de tokens por logout o cambio de contraseña.
+El middleware verifica token y consulta por ID en usuarios (sin seleccionar password_hash). Una cuenta desactivada o no existente recibe 401; los cambios de rol se comprueban en la siguiente petición. Respuestas de rutas protegidas no se cachean. El contexto autenticado se establece en res.locals.usuario. La función autorizarRoles comprueba el rol antes de validar parámetros de negocio o acceder a recursos protegidos. Se admite un token válido y no expirado; la autenticación no representa por sí sola autorización. Los JWT Bearer no se revocan individualmente; las sesiones web sí se revocan al cerrar sesión (IMP-008.7).
 
 - 401 AUTENTICACION_REQUERIDA: token ausente, inválido, expirado o identidad no activa; cabecera WWW-Authenticate: Bearer.
 - 403 ACCESO_DENEGADO: identidad válida sin el rol exigido.
@@ -170,7 +170,7 @@ No hay registro público de administradores. Todas las cuentas nuevas son client
 
 **Compatibilidad:** IMP-008.6 conecta el frontend HTML/CSS/JS mediante cookie de sesión y conserva el contrato Bearer. Las pruebas de contrato inyectan un principal autorizado para verificar los contratos de negocio; las suites HTTP prueban el middleware real.
 
-**No exponer la API en Internet.** Antes del despliegue faltan controles de abuso, HTTPS, revisión de la política de sesión y endurecimiento general. CORS abierto fue eliminado en IMP-008.6.
+**No exponer la API en Internet.** Antes del despliegue faltan HTTPS, controles de abuso distribuidos y una revisión de la política de sesión y del entorno de producción. CORS abierto fue eliminado en IMP-008.6.
 
 Referencias:
 - https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html
@@ -203,11 +203,11 @@ IMP-008.2: Felipe confirmó 182 backend, 37 frontend/contrato y 90 integración 
 La interfaz pasa a servirse desde Express, `http://localhost:3000/` (o `http://127.0.0.1:3000/`, sin alternar hosts en una misma sesión). No usar Live Server/puerto 5500. API relativa `/api`, sin CORS abierto. Se conserva `POST /api/auth/login` para clientes Bearer.
 
 - `POST /api/auth/sesion`: mismo body de login; requiere Origin idéntico al origen local; responde 200 con perfil sin token. Establece cookie `hwuc_session`, HttpOnly, SameSite=Strict, Path=/api, Max-Age=900, sin Domain. Secure en modo production; en desarrollo HTTP solo local.
-- `POST /api/auth/sesion/cerrar`: exige el mismo Origin, responde 204 y elimina la cookie incluso si está vencida. No invalida una copia del JWT.
+- `POST /api/auth/sesion/cerrar`: exige el mismo Origin, responde 204 y elimina la cookie incluso si está vencida. Desde IMP-008.7 revoca también la sesión web en el servidor; no revoca un JWT Bearer emitido por separado.
 - `GET /api/auth/me` y las rutas protegidas aceptan Bearer o cookie. Una Authorization explícita inválida no puede caer a cookie. Se rechazan cookies duplicadas; las mutaciones autenticadas por cookie requieren Origin local exacto (403 ORIGEN_NO_PERMITIDO). El rol y el estado se consultan en MySQL como antes.
 - JS no guarda tokens ni credenciales en localStorage/sessionStorage, ni lee la cookie. El carrito anterior sigue en localStorage: es un carrito del navegador, no de la cuenta; se conserva al salir o cambiar de usuario. No incluye datos sensibles.
 - Menú admin solo con rol verificado; panel oculto al visitante y cliente. Acceso real sigue impuesto en backend. Mi cuenta permite registro, login e historial propio del cliente. Estado se vuelve a comprobar al cambiar visibilidad, ante 401/403 y periódicamente. No hay refresh token; volver a iniciar sesión al vencer.
-- Limitación del entorno: cookie host-only, no aislada por puerto; usar un solo host local de confianza y no ejecutar servicios no confiables en ese host. El guard de Origin es deliberadamente local, no una configuración lista para proxy/despliegue público. Aún faltan limitación de abuso, CSP y revisión de sesión en IMP-008.7; no hay revocación inmediata, recuperación ni verificación de correo.
+- Limitación del entorno: cookie host-only, no aislada por puerto; usar un solo host local de confianza y no ejecutar servicios no confiables en ese host. El guard de Origin es deliberadamente local, no una configuración lista para proxy/despliegue público. IMP-008.7 añade CSP, límites locales y revocación de sesión web. No hay recuperación ni verificación de correo.
 
 ### Preparar un administrador local
 
@@ -224,3 +224,17 @@ SELECT id,nombre,email,rol,activo FROM usuarios WHERE id = 123;
 Debe afectar exactamente una fila. Inicia sesión con esa cuenta. No se modifica el permiso de otros usuarios. No incluir una cuenta admin o contraseña predeterminada en el repositorio.
 
 Referencia de diseño: https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html
+
+## IMP-008.7 — Endurecimiento de la demostración local
+
+- Las sesiones web pasan a identificadores opacos aleatorios de 32 bytes (64 caracteres hexadecimales). Solo se conserva su SHA-256 en memoria, asociado al ID y plazo de expiración fijo de 15 minutos. No se devuelve el identificador en el cuerpo de la respuesta. Se sustituye la sesión anterior al iniciar sesión; al salir se invalida el identificador inmediatamente, incluso si fue copiado. Si el usuario deja de ser válido en MySQL, su sesión web se revoca en la siguiente solicitud autenticada. Los tokens Bearer se conservan como contrato API independiente.
+- Registro de sesiones acotado a 1024 entradas activas, limpieza de las vencidas y rechazo temporal si se alcanza capacidad. Un reinicio invalida las sesiones web, no necesariamente los JWT vigentes.
+- Login Bearer y web comparten un límite de 30 solicitudes/5 minutos por dirección de socket; registro 40/15 minutos. Se limita a cuatro operaciones de autenticación concurrentes. Un 429 incluye Retry-After. En localhost se comparte una IP; esperar o reiniciar el proceso local durante desarrollo. El límite es de ventana fija, se pierde al reiniciar y no sustituye una política antiabuso pública.
+- Host permitido: localhost o 127.0.0.1 y puerto real del servidor; trust proxy deshabilitado. Las solicitudes de sesión web que modifican datos mantienen comprobación estricta de Origin. No se aceptan cabeceras de proxy para identificar al cliente.
+- CSP restringe scripts, estilos y conexiones al propio origen y prohíbe iframes, objetos y bases URL; también se aplican nosniff, DENY, no-referrer, Permissions-Policy, CORP y Cache-Control: no-store. JSON limitado a 100 KB, sin cuerpos comprimidos.
+- No hay migraciones ni dependencias adicionales. No almacenar ni compartir identificadores de sesión, tokens, hashes o contraseñas. La aplicación sigue siendo local; HTTPS, almacenamiento de sesiones compartido, recuperación/verificación de correo, gestión de revocación de Bearer y controles de abuso de producción quedan fuera de alcance.
+
+Referencias de diseño:
+- https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html
+- https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html
+- https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html

@@ -1,6 +1,7 @@
 const { registrarUsuario, iniciarSesion } = require('../services/auth.service');
 const entorno = require('../config/entorno');
-const { COOKIE_SESION, opcionesCookie } = require('../middlewares/sesion-web.middleware');
+const { sesionesWeb } = require('../utils/sesiones-web');
+const { COOKIE_SESION, opcionesCookie, leerCookieSesion } = require('../middlewares/sesion-web.middleware');
 const { responderError } = require('../utils/respuestas');
 
 async function registro(req, res) {
@@ -35,13 +36,21 @@ async function abrirSesionWeb(req, res) {
     const resultado = await iniciarSesion(res.locals.datosValidados);
     if (!resultado) return responderError(res, 401, 'CREDENCIALES_INVALIDAS', 'Correo electrónico o contraseña incorrectos.');
     const { modo } = entorno.cargarEntorno();
-    res.cookie(COOKIE_SESION, resultado.token, { ...opcionesCookie(modo), maxAge: resultado.expiraEn * 1000 });
+    // Rotar el identificador tras login; nunca enviar el JWT Bearer como cookie.
+    sesionesWeb.revocar(leerCookieSesion(req));
+    const token = sesionesWeb.crear(resultado.usuario.id, resultado.expiraEn);
+    if (!token) {
+        res.set('Retry-After', '60');
+        return responderError(res, 503, 'SESIONES_SATURADAS', 'No hay cupo para otra sesión. Intenta más tarde.');
+    }
+    res.cookie(COOKIE_SESION, token, { ...opcionesCookie(modo), maxAge: resultado.expiraEn * 1000 });
     return res.status(200).json(resultado.usuario);
 }
 
 function cerrarSesionWeb(req, res) {
     res.set('Cache-Control', 'no-store');
     const { modo } = entorno.cargarEntorno();
+    sesionesWeb.revocar(leerCookieSesion(req));
     res.clearCookie(COOKIE_SESION, opcionesCookie(modo));
     return res.status(204).end();
 }

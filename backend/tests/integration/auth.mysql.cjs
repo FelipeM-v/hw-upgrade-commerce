@@ -235,6 +235,7 @@ test('WEB-REAL-001 registro, sesión cookie, perfil y logout',async()=>{
     const perfil=await web('/api/auth/me',{cookie:c.split(';')[0]});assert.equal(perfil.status,200);assert.deepEqual(await perfil.json(),u);
     const salir=await web('/api/auth/sesion/cerrar',{method:'POST',cookie:c.split(';')[0]});assert.equal(salir.status,204);assert.match(salir.headers.get('set-cookie'),/^hwuc_session=;/);
     assert.equal((await web('/api/auth/me')).status,401);
+    assert.equal((await web('/api/auth/me',{cookie:c.split(';')[0]})).status,401); // copia de cookie revocada
 });
 test('WEB-REAL-002 cookie conserva propiedad de compras y bloquea mutación sin Origin',async()=>{
     const u=await post(registro);assert.equal(u.status,201);
@@ -247,4 +248,5 @@ test('WEB-REAL-002 cookie conserva propiedad de compras y bloquea mutación sin 
     const [[persistida]]=await db.execute('SELECT usuario_id FROM tienda_test.ventas WHERE id=?',[venta.id]);assert.equal(persistida.usuario_id,u.data.id);
     const historial=await web('/api/ventas',{cookie});assert.equal(historial.status,200);assert.deepEqual((await historial.json()).map(v=>v.id),[venta.id]);
     await db.execute('UPDATE tienda_test.usuarios SET activo=0 WHERE id=?',[u.data.id]);assert.equal((await web('/api/ventas',{cookie})).status,401);
+    await db.execute('UPDATE tienda_test.usuarios SET activo=1 WHERE id=?',[u.data.id]);assert.equal((await web('/api/ventas',{cookie})).status,401);
 });

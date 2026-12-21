@@ -2,7 +2,7 @@
 
 E-commerce full stack de hardware y periféricos de PC. Proyecto de portafolio de Felipe Maripangue, orientado al desarrollo web y al diseño de APIs REST.
 
-**Estado: v0.1.0 es la última versión etiquetada; v0.2.0 está en preparación (IMP-008.6).** Proyecto en evolución; ejecución local, sin despliegue público.
+**Estado: v0.1.0 es la última versión etiquetada; v0.2.0 es candidata a publicación (IMP-008.7/008.8).** Proyecto en evolución; ejecución local, sin despliegue público.
 
 ## Funcionalidades
 
@@ -24,14 +24,14 @@ flowchart LR
     C --> D[(MySQL InnoDB)]
 ```
 
-`backend/` contiene la API, esquema SQL y pruebas; `frontend/` la interfaz; `tests/` las pruebas de contrato y `docs/` la documentación técnica. Express sirve la interfaz y la API desde el mismo origen local; las sesiones del navegador usan una cookie HttpOnly y los clientes API pueden seguir usando Bearer.
+`backend/` contiene la API, esquema SQL y pruebas; `frontend/` la interfaz; `tests/` las pruebas de contrato y `docs/` la documentación técnica. Express sirve la interfaz y la API desde el mismo origen local; el navegador usa una cookie HttpOnly con un identificador de sesión opaco, revocable en el servidor; los clientes de la API pueden utilizar JWT Bearer. El servidor consulta el estado y rol actual de cada usuario protegido.
 
 ## Instalación local (Windows / PowerShell)
 
 Requisitos: Node.js 22 o 24, npm y MySQL 8.
 
 1. En MySQL Workbench, crea un esquema nuevo `hw_upgrade_demo` y selecciónalo. Ejecuta `backend/database/schema.sql` y luego `backend/database/seed.demo.sql` una sola vez. No ejecutes estos scripts sobre una base existente con datos. Si actualizas desde v0.1.0, revisa `backend/database/migrations/001_usuarios.sql` antes de aplicarla una única vez a cada base que corresponda.
-2. Crea un usuario local de aplicación con contraseña propia y permisos SELECT, INSERT, UPDATE, DELETE únicamente sobre `hw_upgrade_demo.*`.
+2. Crea un usuario local de aplicación (por ejemplo, `hw_upgrade_demo_user`) con contraseña propia y permisos SELECT, INSERT, UPDATE, DELETE únicamente sobre `hw_upgrade_demo.*`. No uses root para la aplicación.
 3. Desde la raíz del repositorio, para una instalación nueva (no sobrescribas configuraciones existentes):
 
 ```powershell
@@ -47,7 +47,7 @@ npm --prefix backend run config:jwt
 npm --prefix backend start
 ```
 
-Abre **http://localhost:3000/**. Ya no necesitas Live Server ni Python: utiliza el mismo host y puerto para todas las páginas. API: http://localhost:3000/api/productos.
+Abre **http://localhost:3000/**. Si el servidor informa EADDRINUSE, comprueba si quedó una instancia anterior usando el puerto antes de detenerla y volver a arrancar. Ya no necesitas Live Server ni Python: utiliza el mismo host y puerto para todas las páginas. API: http://localhost:3000/api/productos.
 
 Registra cuentas de cliente en Mi cuenta. Para administración local, crea una cuenta separada y sigue la promoción deliberada por ID documentada en [AUTENTICACION.md](docs/AUTENTICACION.md). No existen credenciales administrativas predeterminadas.
 
@@ -58,7 +58,7 @@ Registra cuentas de cliente en Mi cuenta. Para administración local, crea una c
 | POST | /api/auth/registro | Público; crea cliente |
 | POST | /api/auth/login | Público; devuelve JWT Bearer |
 | POST | /api/auth/sesion | Origen local; cookie HttpOnly |
-| POST | /api/auth/sesion/cerrar | Origen local; elimina cookie |
+| POST | /api/auth/sesion/cerrar | Origen local; revoca sesión web y elimina cookie |
 | GET | /api/auth/me | Autenticado |
 | GET | /api/productos, /api/productos/:id | Público |
 | POST | /api/productos | Admin |
@@ -85,13 +85,21 @@ Para integración real, sigue [la configuración aislada de MySQL](docs/PRUEBAS.
 |---|---:|---:|---:|---:|
 | PORT-001 (v0.1.0) | 144 | 37 | 82 | 263 aprobadas |
 | IMP-008.4/008.5 | 246 | 37 | 110 | 393 aprobadas |
-| IMP-008.6 (preparación) | 256 | 44 | 112 pendientes | 300 aprobadas / 412 esperadas |
+| IMP-008.6 | 256 | 44 | 112 | 412 aprobadas; 14/14 comprobaciones manuales |
+| IMP-008.7/008.8 (v0.2.0) | 273 | 44 | 112 | 429 aprobadas |
+| Corrección de arranque (candidata) | 273 | 44 | 112 | 429 esperadas tras repetir las suites |
 
-En PORT-001, las 181 pruebas aisladas y de contrato se verificaron tras reorganizar el proyecto; las 82 de integración se ejecutaron posteriormente en Windows con MySQL real (2313,2033 ms). Las pruebas de IMP-008.4/008.5 fueron confirmadas en Windows. Para IMP-008.6 aún falta verificar la integración MySQL y la interfaz en el equipo local. Los resultados corresponden a ejecuciones separadas, no equivalen a una medición de cobertura total.
+Los resultados de IMP-008.6 e IMP-008.7/008.8 fueron confirmados en Windows. La corrección de arranque agrega dos pruebas aisladas: escucha correcta en loopback y rechazo con EADDRINUSE si el puerto está ocupado. Antes de publicar, confirmar las 429 esperadas y la revisión visual. Los conteos corresponden a ejecuciones separadas, no a cobertura total.
+
+Consulte [Pruebas](docs/PRUEBAS.md), [Autenticación](docs/AUTENTICACION.md) y [Publicación](docs/PUBLICACION.md).
 
 ## Alcance y seguridad
 
-Demostración local, sin pagos reales ni recuperación/verificación de correo. Cookies HttpOnly/SameSite Strict, comprobación de Origin para operaciones autenticadas por cookie, JWT de 15 minutos, autorización en servidor y SQL parametrizado. Logout elimina la cookie del navegador, pero no revoca un JWT extraído antes de su expiración. No exponer el backend a Internet; todavía faltan controles de abuso, revisión de seguridad y HTTPS para despliegue.
+Demostración local, sin pagos reales. El servidor escucha en loopback, valida Host y Origin, limita cuerpos JSON y aplica CSP, cabeceras de seguridad y límites a las solicitudes de autenticación. Bcrypt protege las contraseñas; la autorización se valida en el servidor y las consultas utilizan parámetros.
+
+Las sesiones web son opacas, expiran a los 15 minutos y se revocan al cerrar sesión; se mantienen en memoria del proceso, por lo que un reinicio obliga a autenticarse de nuevo. Los JWT Bearer son independientes, expiran a los 15 minutos y no tienen revocación individual. No hay refresh tokens, verificación de correo ni recuperación de contraseña.
+
+**Publicar el repositorio no significa desplegar el servicio.** No exponer la aplicación a Internet: un despliegue requerirá HTTPS, configuración de proxy, sesiones persistentes/distribuidas y controles de abuso adecuados, entre otras revisiones. [Checklist de publicación](docs/PUBLICACION.md).
 
 ## Roadmap
 
@@ -105,7 +113,7 @@ Demostración local, sin pagos reales ni recuperación/verificación de correo. 
 
 ## Capturas
 
-Pendientes de validación visual. Se incorporarán capturas reales del catálogo, carrito, Mi cuenta y administración en `docs/screenshots/`.
+Las comprobaciones visuales de IMP-008.6 se aprobaron. Las capturas de la candidata se preparan siguiendo [la guía de capturas](docs/screenshots/README.md).
 
 ## Autor
 
